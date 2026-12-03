@@ -13,7 +13,8 @@ from .config import Config
 from .jobs import JobManager
 from .policy import Policy
 from .registry import Registry
-from .selfupdate import write_beat
+from .selfupdate import current_commit, take_notice, write_beat
+from .ui import embeds
 
 log = logging.getLogger("hbc_bot")
 
@@ -93,6 +94,21 @@ class HBCBot(commands.Bot):
     async def on_ready(self) -> None:
         """Log identity once the gateway session is ready."""
         log.info("logged in as %s", self.user)
+        await self.finish_reload()
+
+    async def finish_reload(self) -> None:
+        """Mark the /admin reload reply that restarted us as complete."""
+        notice = take_notice(self.cfg.data_dir)
+        if notice is None:
+            return
+        detail = f"{notice['detail']}\nRunning: {await current_commit()}"
+        try:
+            webhook = discord.Webhook.partial(notice["application_id"], notice["token"], client=self)
+            # partial() does not inherit the client proxy, which vosslink requires.
+            webhook.proxy, webhook.proxy_auth = self.http.proxy, self.http.proxy_auth
+            await webhook.edit_message(notice["message_id"], embed=embeds.reload_embed(3, detail))
+        except (discord.HTTPException, KeyError) as error:
+            log.warning("could not update the reload message: %s", error)
 
     async def close(self) -> None:
         """Shut down job manager before closing the Discord client."""

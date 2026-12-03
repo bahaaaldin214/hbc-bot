@@ -51,7 +51,7 @@ def _setup(make_cfg, monkeypatch, *, ok=True, active=()):
     spawned: list[str] = []
     monkeypatch.setattr(selfupdate, "update", AsyncMock(return_value=(ok, "msg")))
     monkeypatch.setattr(selfupdate, "spawn_restart", spawned.append)
-    jobs = SimpleNamespace(active={i: None for i in active}, cancel=MagicMock(), wait=AsyncMock())
+    jobs = SimpleNamespace(active={i: SimpleNamespace(lane="queued", title="p ggir", status="running") for i in active}, cancel=MagicMock(), wait=AsyncMock())
     bot = SimpleNamespace(cfg=make_cfg(), jobs=jobs)
     interaction = MagicMock()
     interaction.guild_id = 1
@@ -59,6 +59,9 @@ def _setup(make_cfg, monkeypatch, *, ok=True, active=()):
     interaction.response.send_message = AsyncMock()
     interaction.response.defer = AsyncMock()
     interaction.followup.send = AsyncMock()
+    interaction.application_id = 42
+    interaction.token = "tok"
+    interaction.edit_original_response = AsyncMock(return_value=SimpleNamespace(id=900))
     return bot, interaction, spawned
 
 
@@ -116,3 +119,29 @@ def test_reload_tools_reports_waiting_code(make_cfg, monkeypatch):
     text = interaction.followup.send.await_args.args[0]
     bot.sync_commands.assert_awaited_once()
     assert "/admin reload" in text and "abc123" in text
+
+
+def test_reload_message_is_finished_after_restart(make_cfg, monkeypatch, tmp_path):
+    """The saved reply is edited once by the new process."""
+    from hbc_bot.__main__ import HBCBot
+
+    bot, interaction, _ = _setup(make_cfg, monkeypatch)
+    asyncio.run(reload.main(bot, interaction, False))
+    webhook = MagicMock(edit_message=AsyncMock())
+    partial = MagicMock(return_value=webhook)
+    monkeypatch.setattr("discord.Webhook.partial", partial)
+    monkeypatch.setattr("hbc_bot.__main__.current_commit", AsyncMock(return_value="abc new"))
+    fresh = SimpleNamespace(cfg=bot.cfg, http=SimpleNamespace(proxy="http://p:1", proxy_auth=None))
+    asyncio.run(HBCBot.finish_reload(fresh))
+    asyncio.run(HBCBot.finish_reload(fresh))
+    assert webhook.edit_message.await_count == 1 and webhook.proxy == "http://p:1"
+    assert webhook.edit_message.await_args.args[0] == 900
+    embed = webhook.edit_message.await_args.kwargs["embed"]
+    assert embed.description.count("✅") == 3
+
+
+def test_stale_notice_is_dropped(tmp_path):
+    """Discord reply tokens expire after 15 minutes."""
+    selfupdate.save_notice(tmp_path, {"token": "t"})
+    assert selfupdate.take_notice(tmp_path, max_age_s=-1) is None
+    assert not (tmp_path / "reload-notice.json").exists()

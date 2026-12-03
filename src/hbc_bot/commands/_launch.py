@@ -157,8 +157,16 @@ class Launch:
         # argv list only: validated tokens, never a shell string.
         full = [cfg.bash, str(cfg.launcher), self.tool.name, self.command.name, *argv]
         user = interaction.user
+        rule = self.command.job
         job = self.bot.jobs.submit(
-            self.tool.name, self.command.name, shlex.join(argv), full, user.id, user.display_name
+            self.tool.name,
+            self.command.name,
+            shlex.join(argv),
+            full,
+            user.id,
+            user.display_name,
+            lane=rule.lane_for(argv),
+            group=rule.group,
         )
         log.info("job %s by %s (%s): %s", job.id, user, user.id, job.title)
         if interaction.response.is_done() or interaction.message is not None:
@@ -229,19 +237,26 @@ async def _edit_job_message(
     embed = embeds.job_embed(job, show_tail)
     if done:
         view.stop()
-        await message.edit(embed=embed, view=None, attachments=_log_attachments(bot, job))
+        # Reading from the network share must not stall other commands.
+        files = await asyncio.to_thread(_attachments, bot, job)
+        await message.edit(embed=embed, view=None, attachments=files)
         return
     await message.edit(embed=embed, view=view)
 
 
-def _log_attachments(bot, job: Job) -> list[discord.File]:
-    """Attach the job log when finished, if size and settings allow."""
-    if not bot.cfg.show_log_tail or not job.log_path:
-        return []
-    path = Path(job.log_path)
-    if not path.is_file():
-        return []
-    size = path.stat().st_size
-    if size == 0 or size > bot.cfg.max_log_upload_bytes:
-        return []
-    return [discord.File(path, filename=f"job-{job.id}.log")]
+def _attachments(bot, job: Job) -> list[discord.File]:
+    """Report files the tool announced, plus the job log, within the size limit."""
+    wanted = [(Path(path), Path(path).name) for path in job.files]
+    if bot.cfg.show_log_tail and job.log_path:
+        wanted.append((Path(job.log_path), f"job-{job.id}.log"))
+    found = []
+    for path, name in wanted:
+        try:
+            size = path.stat().st_size
+            if 0 < size <= bot.cfg.max_log_upload_bytes:
+                found.append(discord.File(path, filename=name))
+            elif size:
+                log.warning("job %s: %s is too large to attach", job.id, name)
+        except OSError as exc:
+            log.warning("job %s: cannot attach %s: %s", job.id, name, exc)
+    return found

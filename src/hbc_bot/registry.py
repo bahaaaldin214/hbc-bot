@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import toolargs
+from . import lanes, toolargs
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +50,8 @@ class CommandSpec:
     help: str = ""
     schema: toolargs.CommandSchema | None = None
     schema_error: str = ""
+    job: lanes.JobRule = field(default_factory=lanes.JobRule)
+    job_error: str = ""
 
     @property
     def runnable(self) -> bool:
@@ -81,7 +83,12 @@ class ToolSpec:
     def problems(self) -> list[str]:
         """Broken config.toml / args.toml messages for this tool."""
         errors = [self.config_error] if self.config_error else []
-        return errors + [spec.schema_error for spec in self.commands.values() if spec.schema_error]
+        return errors + [
+            error
+            for spec in self.commands.values()
+            for error in (spec.schema_error, spec.job_error)
+            if error
+        ]
 
 
 def _load_schema(tool_dir: Path, command: str) -> tuple[toolargs.CommandSchema | None, str]:
@@ -122,8 +129,9 @@ class Registry:
                     if _safe_name(cmd_dir.name) and (cmd_dir / "run.sh").is_file():
                         text = _read(cmd_dir / "HELP.md")
                         schema, error = _load_schema(tool_dir, cmd_dir.name)
+                        rule, rule_error = lanes.load_rule(cmd_dir)
                         commands[cmd_dir.name] = CommandSpec(
-                            cmd_dir.name, _summary(text), text, schema, error
+                            cmd_dir.name, _summary(text), text, schema, error, rule, rule_error
                         )
                 text = _read(tool_dir / "HELP.md")
                 config, error = _load_config(tool_dir)

@@ -2,7 +2,7 @@
 
 Discord front-end for the `bahaa` lab tools. Runs on `vosslink` as `vosslab-svc`.
 
-- `/pipeline command` — opens a native form built from the command's `args.toml`, asks for a confirm button when the schema says so, then one embed updates live (status, progress bar, log tail, Cancel button) with the full log attached at the end.
+- `/pipeline command` — opens a native form built from the command's `args.toml`, asks for a confirm button when the schema says so, then one embed updates live (status, progress bar, log tail, Cancel button) showing recent output as markdown. A tool posts a report by printing `::file <path.pdf>`; full logs stay on the bot host (`data/logs/`).
 - `/jobs list | show | cancel` — job history (SQLite).
 - `/help [tool]` — tool list / `HELP.md`.
 - `/reload` — rescan the tools folder (tools, `config.toml`, `args.toml`), re-register commands, report newer code on GitHub.
@@ -76,6 +76,21 @@ python -m venv .venv && .venv/bin/pip install -e .
 ```
 
 Service + health-check cron on vosslink (no sudo): see `deploy/README.md`.
+
+## Scheduling: lanes and pipeline stages
+
+`<tool>/<command>/job.toml` (see `src/hbc_bot/lanes.py`) picks a lane:
+
+| lane | waits for | used by |
+|------|-----------|---------|
+| `light` | nothing (4 at once) | status, previews, dry runs |
+| `queued` | other jobs of its `group` (also the default, grouped by tool) | GGIR, reports, staging |
+| `staged` | nothing in the bot; stage locks in the wrapper | Globus, EXTEND |
+
+Wrappers run their heavy parts through `_lib/stage.py <stage> -r DATA -w DATA -- cmd`.
+One job per stage; readers of a dataset share it, a writer waits for them. The locks are
+files in `~/.bahaa-locks`, so cron, terminal and bot all obey them. A script that bypasses
+the wrappers (such as the GGIR crontab line calling `cron.sh` directly) takes no locks.
 
 ## Progress bars
 

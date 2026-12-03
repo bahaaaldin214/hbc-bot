@@ -43,13 +43,12 @@ def _duration(seconds: float) -> str:
     return f"{h}h {m}m {s}s" if h else f"{m}m {s}s" if m else f"{s}s"
 
 
-def _code(text: str, limit: int) -> str:
-    """Wrap text in a Discord code block, truncating from the start if needed."""
-    # Triple-backticks inside the log would break the fence.
-    text = text.replace("```", "'''")
+def _output(lines, limit: int = 3400) -> str:
+    """Recent tool output as live markdown, dropping the oldest text when too long."""
+    text = "\n".join(lines)
     if len(text) > limit:
         text = "…" + text[-limit:]
-    return f"```\n{text}\n```"
+    return _discord_md(text, limit + 200)
 
 
 def job_embed(job: Job, show_tail: bool = True) -> discord.Embed:
@@ -74,9 +73,39 @@ def job_embed(job: Job, show_tail: bool = True) -> discord.Embed:
         lines.append(bar(job.progress.percent))
         if job.progress.message:
             lines.append(job.progress.message[:200])
+    if job.stage and not job.finished:
+        icon = "⏳" if job.stage.startswith("waiting") else "⚙️"
+        lines.append(f"{icon} Stage: {job.stage[:200]}")
     if show_tail and job.tail:
-        lines.append(_code("\n".join(job.tail), 1500))
+        lines.append("")
+        lines.append(_output(job.tail))
     embed.description = "\n".join(lines)
+    return embed
+
+
+def reload_embed(done: int, detail: str = "", failed: bool = False, queued: str = "") -> discord.Embed:
+    """Update checklist: ``done`` steps finished, the next one running (or failed)."""
+    steps = ("Pull, install and check new code", "Restart", "Back online")
+    rows = []
+    for index, step in enumerate(steps):
+        if index < done:
+            icon = "✅"
+        elif index == done:
+            icon = "❌" if failed else "🔄"
+        else:
+            icon = "⏳"
+        rows.append(f"{icon} {step}")
+    if failed:
+        color = discord.Color.red()
+    elif done >= len(steps):
+        color = discord.Color.green()
+    else:
+        color = discord.Color.blurple()
+    embed = discord.Embed(title="Bot update", color=color, description="\n".join(rows))
+    if detail:
+        embed.add_field(name="Details", value=detail[-1024:], inline=False)
+    if queued:
+        embed.add_field(name="Jobs", value=queued[:1024], inline=False)
     return embed
 
 
@@ -116,6 +145,11 @@ def coverage_embed(results: list[tuple[str, int, Coverage | None]]) -> discord.E
     return embed
 
 
+def _stage_note(job: Job) -> str:
+    """Short pipeline stage suffix for the job list."""
+    return f" ({job.stage[:40]})" if job.stage and not job.finished else ""
+
+
 def job_list_embed(items: list[Job]) -> discord.Embed:
     """Build a compact list embed of recent jobs."""
     embed = discord.Embed(title="Recent jobs", color=discord.Color.blurple())
@@ -126,7 +160,7 @@ def job_list_embed(items: list[Job]) -> discord.Embed:
     for job in items:
         label = _style_for(job.status)[0]
         rows.append(
-            f"**#{job.id}** {label} · `{job.title[:60]}` · {job.user_name} · "
+            f"**#{job.id}** {label}{_stage_note(job)} · `{job.title[:60]}` · {job.user_name} · "
             f"<t:{int(job.created_at)}:R>"
         )
     embed.description = "\n".join(rows)

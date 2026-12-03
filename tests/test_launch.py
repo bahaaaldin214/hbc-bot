@@ -23,7 +23,7 @@ class FakeJobs:
         """Start with no submitted jobs."""
         self.submitted: list[tuple] = []
 
-    def submit(self, tool, command, args, argv, user_id, user_name) -> Job:
+    def submit(self, tool, command, args, argv, user_id, user_name, **scheduling) -> Job:
         """Return an already-finished job so the follow task exits at once."""
         self.submitted.append((tool, command, args, argv))
         job = Job(len(self.submitted), tool, command, args, user_id, user_name)

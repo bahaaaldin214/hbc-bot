@@ -10,6 +10,7 @@ from enum import Enum
 from pathlib import Path
 
 from . import progress, runner
+from .lanes import Lane
 
 
 class JobStatus(str, Enum):
@@ -81,6 +82,10 @@ class Job:
     log_path: str | None = None
     # live-only state (not persisted)
     progress: progress.Progress | None = None
+    lane: str = Lane.QUEUED.value
+    group: str = ""
+    stage: str = ""  # last "::stage" line from the wrappers
+    files: list[str] = field(default_factory=list)  # "::file" outputs to post
     tail: deque[str] = field(default_factory=lambda: deque(maxlen=12))
     changed: asyncio.Event = field(default_factory=asyncio.Event)
 
@@ -122,8 +127,10 @@ class JobManager:
         self.db.commit()
         self.active: dict[int, Job] = {}
         self._tasks: dict[int, asyncio.Task] = {}
-        # One lock per tool name → same tool never overlaps itself.
+        # Queued jobs: one at a time per (tool, group).
         self._locks: dict[str, asyncio.Lock] = {}
+        # Caps on how many unqueued processes run at once; staged ones mostly wait on locks.
+        self._slots = {Lane.LIGHT: asyncio.Semaphore(4), Lane.STAGED: asyncio.Semaphore(4)}
 
     def _save(self, job: Job) -> None:
         """Persist mutable job fields to SQLite."""
@@ -147,8 +154,18 @@ class JobManager:
         ).fetchall()
         return [self.active.get(r["id"]) or _job_from_row(r) for r in rows]
 
-    def submit(self, tool: str, command: str, args: str, argv: list[str], user_id: int, user_name: str) -> Job:
-        """Record a job and start it. Jobs of the same tool run one at a time."""
+    def submit(
+        self,
+        tool: str,
+        command: str,
+        args: str,
+        argv: list[str],
+        user_id: int,
+        user_name: str,
+        lane: Lane = Lane.QUEUED,
+        group: str = "",
+    ) -> Job:
+        """Record a job and start it. ``lane`` decides what it may wait for."""
         now = time.time()
         cur = self.db.execute(
             "INSERT INTO jobs (tool, command, args, user_id, user_name, status, created_at) VALUES (?,?,?,?,?,?,?)",
@@ -157,6 +174,7 @@ class JobManager:
         self.db.commit()
         job = Job(cur.lastrowid, tool, command, args, user_id, user_name, created_at=now)
         job.log_path = str(self.log_dir / f"job-{job.id}.log")
+        job.lane, job.group = lane.value, group
         self.active[job.id] = job
         self._tasks[job.id] = asyncio.create_task(self._run(job, argv), name=f"job-{job.id}")
         return job
@@ -178,17 +196,28 @@ class JobManager:
     def _on_line(self, job: Job, line: str) -> None:
         """Update progress or log tail from one stdout line; signal embed refresh."""
         p = progress.parse(line)
-        if p is not None:
+        if line.startswith("::file "):
+            # Reports only; capped because Discord takes 10 attachments (one is the log).
+            path = line[len("::file ") :].strip()
+            if path.lower().endswith(".pdf") and path not in job.files and len(job.files) < 9:
+                job.files.append(path)
+        elif line.startswith("::stage "):
+            job.stage = line[len("::stage ") :].strip()
+        elif p is not None:
             job.progress = p
         elif line.strip():
             job.tail.append(line)
         job.changed.set()
 
     async def _run(self, job: Job, argv: list[str]) -> None:
-        """Execute argv under the per-tool lock and finalize job status."""
-        lock = self._locks.setdefault(job.tool, asyncio.Lock())
+        """Execute argv once its lane allows, then finalize job status."""
+        lane = Lane(job.lane)
+        if lane is Lane.QUEUED:
+            gate = self._locks.setdefault(f"{job.tool}/{job.group}", asyncio.Lock())
+        else:
+            gate = self._slots[lane]
         try:
-            async with lock:
+            async with gate:
                 job.status, job.started_at = JobStatus.RUNNING.value, time.time()
                 self._save(job)
                 job.changed.set()

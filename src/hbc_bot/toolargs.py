@@ -629,11 +629,11 @@ def _cli_check(tool_dir: Path) -> int:
 
 
 def _cli_install(tools_dir: Path) -> int:
-    """``install`` subcommand: vendor toolargs.py + toolargs.sh into ``<tools_dir>/_lib/``."""
+    """``install`` subcommand: vendor toolargs and the stage runner into ``<tools_dir>/_lib/``."""
     source_dir = Path(__file__).resolve().parent
     target_dir = tools_dir / "_lib"
     target_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("toolargs.py", "toolargs.sh"):
+    for name in ("toolargs.py", "toolargs.sh", "stage.py"):
         # Force LF: a Windows checkout may carry CRLF, which breaks bash on the lab hosts.
         data = (source_dir / name).read_bytes().replace(b"\r\n", b"\n")
         (target_dir / name).write_bytes(data)

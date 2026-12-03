@@ -96,8 +96,8 @@ fi
 
 if [[ "${CHANGED}" -eq 1 ]]; then
   if [[ ! -x .venv/bin/python ]]; then
-    echo "${LOG_PREFIX} create .venv"
-    python3 -m venv .venv
+    echo "${LOG_PREFIX} ERROR: no .venv; run deploy/install.sh" >&2
+    exit 1
   fi
   echo "${LOG_PREFIX} pip install -e ."
   .venv/bin/pip install -q -e .
@@ -155,7 +155,7 @@ if [[ -f "${PID_FILE}" ]]; then
 fi
 
 if [[ ! -x "${REPO_DIR}/.venv/bin/python" ]]; then
-  echo "ERROR: missing ${REPO_DIR}/.venv/bin/python — run: python3 -m venv .venv && .venv/bin/pip install -e ." >&2
+  echo "ERROR: missing ${REPO_DIR}/.venv/bin/python — run deploy/install.sh" >&2
   exit 1
 fi
 

@@ -39,7 +39,7 @@ if [[ -f "${PID_FILE}" ]]; then
 fi
 
 if [[ ! -x "${REPO_DIR}/.venv/bin/python" ]]; then
-  echo "ERROR: missing ${REPO_DIR}/.venv/bin/python — run: python3 -m venv .venv && .venv/bin/pip install -e ." >&2
+  echo "ERROR: missing ${REPO_DIR}/.venv/bin/python — run deploy/install.sh" >&2
   exit 1
 fi
 

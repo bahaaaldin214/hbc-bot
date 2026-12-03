@@ -78,8 +78,8 @@ fi
 
 if [[ "${CHANGED}" -eq 1 ]]; then
   if [[ ! -x .venv/bin/python ]]; then
-    echo "${LOG_PREFIX} create .venv"
-    python3 -m venv .venv
+    echo "${LOG_PREFIX} ERROR: no .venv; run deploy/install.sh" >&2
+    exit 1
   fi
   echo "${LOG_PREFIX} pip install -e ."
   .venv/bin/pip install -q -e .

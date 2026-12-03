@@ -9,7 +9,7 @@ git clone https://github.com/bahaaaldin214/hbc-bot.git ~/hbc-bot
 bash ~/hbc-bot/deploy/install.sh
 ```
 
-Does venv, `.env` prompts, service, cron, start. Safe to re-run. Manual steps below.
+Does conda env (in `.venv/`), `.env` prompts, service, cron, start. Safe to re-run. Manual steps below.
 
 ## One-time setup
 
@@ -18,7 +18,7 @@ Does venv, `.env` prompts, service, cron, start. Safe to re-run. Manual steps be
 cd ~
 git clone git@github.com:bahaaaldin214/hbc-bot.git   # or HTTPS
 cd hbc-bot
-python3 -m venv .venv && .venv/bin/pip install -e .
+conda create -y -p .venv python=3.12 pip && .venv/bin/python -m pip install -e .
 cp .env.example .env   # fill DISCORD_TOKEN, HBC_GUILD_ID, HBC_DM_USER_IDS
 # Access in the server is granted in Discord: Server Settings -> Integrations -> hbc-bot
 

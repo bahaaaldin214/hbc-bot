@@ -4,11 +4,12 @@
 #   git clone https://github.com/bahaaaldin214/hbc-bot.git ~/hbc-bot
 #   bash ~/hbc-bot/deploy/install.sh
 #
-# Prompts for any missing .env value. Override the interpreter with PYTHON=/path/to/python3.
+# Creates a conda env in .venv/ and prompts for any missing .env value.
+# Overrides: CONDA=/path/to/conda  PYTHON_VERSION=3.12
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PYTHON="${PYTHON:-python3}"
+PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
 ENV_FILE="${REPO_DIR}/.env"
 UNIT="hbc-bot.service"
 UNIT_DIR="${HOME}/.config/systemd/user"
@@ -47,11 +48,24 @@ env_ask() {
 
 cd "${REPO_DIR}"
 
-echo "== 1/4 python"
-command -v "${PYTHON}" >/dev/null 2>&1 || die "${PYTHON} not found"
-"${PYTHON}" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
-  || die "${PYTHON} is older than 3.10; re-run with PYTHON=/path/to/newer/python3"
-[[ -x .venv/bin/python ]] || "${PYTHON}" -m venv .venv
+echo "== 1/4 conda env"
+# A non-interactive shell may not have conda on PATH, so also check usual installs.
+find_conda() {
+  local c
+  for c in "${CONDA:-}" "${CONDA_EXE:-}" "$(type -P conda || true)"     "${HOME}"/{miniforge3,mambaforge,miniconda3,anaconda3}/bin/conda     /opt/{conda,miniforge3,miniconda3,anaconda3}/bin/conda; do
+    if [[ -n "${c}" && -x "${c}" ]]; then
+      echo "${c}"
+      return 0
+    fi
+  done
+  return 1
+}
+# Env lives at .venv/ so the other deploy scripts can call .venv/bin/python without activating.
+if [[ ! -d .venv/conda-meta ]]; then
+  CONDA_BIN="$(find_conda)" || die "conda not found; re-run with CONDA=/path/to/conda"
+  rm -rf "${REPO_DIR}/.venv" # leftover non-conda env
+  "${CONDA_BIN}" create -y -q -p "${REPO_DIR}/.venv" "python=${PYTHON_VERSION}" pip
+fi
 .venv/bin/python -m pip install -q -e .
 
 echo "== 2/4 settings (.env)"

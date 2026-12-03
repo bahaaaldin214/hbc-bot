@@ -12,11 +12,6 @@ def option_help() -> dict[str, str]:
     return {"command": "Pipeline step (its options open in a form)"}
 
 
-def default_permissions() -> discord.Permissions:
-    """Admins only until the server grants roles/channels (Server Settings → Integrations)."""
-    return discord.Permissions.none()
-
-
 async def main(bot, interaction: discord.Interaction, command: str) -> None:
     """Run a pipeline command: pick options in a form, confirm, then watch one live embed."""
     if not bot.policy.allowed(interaction):

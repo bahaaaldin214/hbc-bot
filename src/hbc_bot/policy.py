@@ -1,8 +1,7 @@
 """Bot-side gates for what Discord itself cannot express.
 
-Who may run a command in the lab server, and in which channels, is Discord's job:
-gated commands register with ``default_member_permissions = 0`` (admins only) and
-admins grant roles / members / channels under Server Settings → Integrations.
+Lab commands are open to every member of the lab server; only ``/admin`` registers as
+admin-only. Narrowing roles or channels is done under Server Settings → Integrations.
 
 Left for the bot: trust only the lab guild, the DM user allowlist, and each tool's
 ``config.toml`` (surface + host).

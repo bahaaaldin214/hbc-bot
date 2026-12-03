@@ -16,7 +16,7 @@ See `README.md` for purpose, setup and layout.
 
 Minimize our logic; maximize Discord's. Before adding a gate, parser, or flow, check whether the platform already does it (slash options, autocomplete, modals with selects / text / file upload, buttons, ephemeral replies, command permissions, contexts). Add bot code only for what Discord cannot express.
 
-- **Who / which channel (lab server):** Discord command permissions. Commands that run things define `default_permissions()` returning `discord.Permissions.none()` (admin-only until granted under Server Settings → Integrations). Do not add user/role/channel allowlists to `.env` or `config.toml`.
+- **Who / which channel (lab server):** Discord command permissions. Lab commands are open to every member of the trusted server; only `/admin` (changes the bot's code) defines `default_permissions()` returning `discord.Permissions.none()`. Do not add user/role/channel allowlists to `.env` or `config.toml`.
 - **Where commands exist:** `allowed_contexts` / `allowed_installs` on the bot (`__main__`). One global registration, no guild copy (a copy duplicates every entry on the Integrations page).
 - **Bot-side gates (`policy.py`), only these:** trusted server `HBC_GUILD_ID` (command permissions are per server), DM allowlist `HBC_ALLOW_DM` + `HBC_DM_USER_IDS`, tool `config.toml` (surface + host), and button presses (requester-only; buttons are outside command permissions).
 - **Collecting args:** `ui/forms.py` maps `args.toml` kinds to modal components. The UI only collects; `toolargs.validate` decides. Never add a free-text args option or parse arguments in a command module.

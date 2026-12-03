@@ -9,11 +9,6 @@ from .. import selfupdate
 from ._common import command_names, deny, visible_tools
 
 
-def default_permissions() -> discord.Permissions:
-    """Admins only until the server grants roles/channels (Server Settings → Integrations)."""
-    return discord.Permissions.none()
-
-
 async def main(bot, interaction: discord.Interaction) -> None:
     """Rescan tools, re-register slash commands, and say if newer bot code is waiting."""
     if not bot.policy.allowed(interaction):

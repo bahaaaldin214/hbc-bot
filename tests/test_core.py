@@ -192,9 +192,9 @@ def test_load_commands_from_files() -> None:
     assert jobs is not None
     assert {c.name for c in jobs.commands} == {"list", "show", "cancel"}
     # Discord-native gate: runners are admin-only by default, /help stays open.
-    for gated in ("pipeline", "reload", "jobs"):
-        assert bot.tree.get_command(gated).default_permissions == discord.Permissions.none()
-    assert bot.tree.get_command("help").default_permissions is None
+    assert bot.tree.get_command("admin").default_permissions == discord.Permissions.none()
+    for open_to_all in ("pipeline", "progress", "reload", "jobs", "help"):
+        assert bot.tree.get_command(open_to_all).default_permissions is None
     # No free-text args option: values come from the schema-built form only.
     assert [p.name for p in bot.tree.get_command("pipeline").parameters] == ["command"]
 
@@ -212,6 +212,6 @@ def test_commands_registered_for_guild_and_optional_dm(make_cfg) -> None:
         return bot.tree.get_command("pipeline").to_dict(bot.tree)
 
     with_dm, without_dm = payload(True), payload(False)
-    assert with_dm["default_member_permissions"] == 0
+    assert with_dm["default_member_permissions"] is None
     assert sorted(with_dm["contexts"]) == [0, 1] and without_dm["contexts"] == [0]
     assert with_dm["integration_types"] == [0]

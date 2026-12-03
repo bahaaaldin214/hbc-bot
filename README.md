@@ -67,7 +67,7 @@ python -m hbc_bot.toolargs install <tools_dir>                   # after editing
 1. Discord Developer Portal → New Application → **Bot** → Reset Token. No privileged intents needed. Keep **Public Bot** off and install to the server only (not as a user app).
 2. Invite: OAuth2 → URL Generator → scopes `bot` + `applications.commands`; permissions View Channels, Send Messages, Embed Links, Attach Files, Read Message History.
 3. `.env` (see `.env.example`): `DISCORD_TOKEN`, `HBC_GUILD_ID` (required for server use — the bot refuses every other server), optional `HBC_PUBLIC_CHANNEL_IDS` so info replies stay in channel history. For private DMs with the bot set `HBC_DM_USER_IDS` (`HBC_ALLOW_DM=1`).
-4. **Grant access in Discord, not in `.env`:** Server Settings → Integrations → hbc-bot. `/pipeline`, `/jobs` and `/reload` register as admin-only (`default_member_permissions = 0`). Add the roles / members that may use each command and restrict the channels there. `/help` is open to everyone.
+4. **Access:** every member of the lab server can use the commands; only `/admin` is admin-only. Narrow access or channels under Server Settings → Integrations → hbc-bot.
 5. Run:
 
 ```bash

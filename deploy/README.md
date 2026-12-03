@@ -32,8 +32,8 @@ when missing. Replacing `.env` drops those lines: run `install.sh` again afterwa
 | `InvalidURL: proxy.divms...:8888` | proxy variable without `http://` | `config.py` |
 | two bot processes | shell without `XDG_RUNTIME_DIR` fell back to pidfile mode | deploy scripts set it; `healthcheck.py` stops extra copies |
 
-Discord permissions are set once under Server Settings -> Integrations -> hbc-bot
-(`/pipeline`, `/jobs`, `/reload`, `/progress`, `/admin` start admin-only).
+Commands are open to every lab-server member; only `/admin` starts admin-only (grant it under
+Server Settings -> Integrations -> hbc-bot, or use it from an allowlisted DM).
 
 ## Quick install
 

@@ -6,6 +6,7 @@ Discord front-end for the `bahaa` lab tools. Runs on `vosslink` as `vosslab-svc`
 - `/jobs list | show | cancel` — job history (SQLite).
 - `/help [tool]` — tool list / `HELP.md`.
 - `/reload` — rescan the tools folder (tools, `config.toml`, `args.toml`).
+- `/progress pipeline [study]` — GGIR coverage bars per study (runs `pipeline ggir-status`).
 - `/admin reload [force]` — pull the latest bot code and restart.
 
 Tools are discovered from `BAHAA_TOOLS_DIR` (`<tool>/tool.sh`, `<tool>/<command>/run.sh`, `HELP.md`) and always executed as `bash <launcher> <tool> <command> <args…>` with no shell interpolation. A new tool appears after `/reload` with no bot change.

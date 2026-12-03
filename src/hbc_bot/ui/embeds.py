@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import discord
 
+from ..coverage import Coverage, stacked_bar
 from ..jobs import Job, JobStatus
 
 
@@ -76,6 +77,42 @@ def job_embed(job: Job, show_tail: bool = True) -> discord.Embed:
     if show_tail and job.tail:
         lines.append(_code("\n".join(job.tail), 1500))
     embed.description = "\n".join(lines)
+    return embed
+
+
+def _id_line(label: str, ids: tuple[str, ...], limit: int = 40) -> str:
+    """Label plus subject IDs, cut off so a field stays within Discord's limit."""
+    more = f" … +{len(ids) - limit} more" if len(ids) > limit else ""
+    return f"{label}: {', '.join(ids[:limit])}{more}"
+
+
+def coverage_embed(results: list[tuple[str, int, Coverage | None]]) -> discord.Embed:
+    """One block per study: (title, job id, coverage or None if the status job failed)."""
+    if any(cov is None for _, _, cov in results):
+        color = discord.Color.red()
+    elif any(cov.waiting for _, _, cov in results):
+        color = discord.Color.gold()
+    else:
+        color = discord.Color.green()
+    embed = discord.Embed(title="Pipeline progress · GGIR coverage", color=color)
+    for title, job_id, cov in results:
+        if cov is None:
+            value = f"❌ Status check failed. See `/jobs show {job_id}`."
+        elif not cov.total:
+            value = f"No subjects reported (`/jobs show {job_id}`)."
+        else:
+            lines = [
+                stacked_bar(cov),
+                f"`{bar(cov.percent)}`",
+                f"🟩 {len(cov.done)} done · 🟨 {len(cov.waiting)} waiting · ⬜ {len(cov.empty)} no CSV",
+            ]
+            if cov.waiting:
+                lines.append(_id_line("Waiting for GGIR", cov.waiting))
+            if cov.empty:
+                lines.append(_id_line("No accel CSV", cov.empty, 20))
+            value = "\n".join(lines)
+        embed.add_field(name=title, value=value[:1024], inline=False)
+    embed.set_footer(text="Done = GGIR output exists (not checked per session or date). 9000s not included.")
     return embed
 
 

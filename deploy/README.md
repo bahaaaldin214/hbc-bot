@@ -33,7 +33,7 @@ when missing. Replacing `.env` drops those lines: run `install.sh` again afterwa
 | two bot processes | shell without `XDG_RUNTIME_DIR` fell back to pidfile mode | deploy scripts set it; `healthcheck.py` stops extra copies |
 
 Discord permissions are set once under Server Settings -> Integrations -> hbc-bot
-(`/pipeline`, `/jobs`, `/reload`, `/admin` start admin-only).
+(`/pipeline`, `/jobs`, `/reload`, `/progress`, `/admin` start admin-only).
 
 ## Quick install
 

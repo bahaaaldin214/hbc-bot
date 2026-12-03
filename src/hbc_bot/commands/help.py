@@ -4,7 +4,7 @@ from __future__ import annotations
 import discord
 
 from ..ui import embeds
-from ._common import autocomplete_choices, deny, respond, visible_tools
+from ._common import autocomplete_choices, command_names, deny, respond, visible_tools
 
 
 def option_help() -> dict[str, str]:
@@ -22,7 +22,7 @@ async def main(bot, interaction: discord.Interaction, tool: str = "") -> None:
 
     available = visible_tools(bot, interaction)
     if not tool:
-        await respond(interaction, ephemeral=ephemeral, embed=_list_embed(available))
+        await respond(interaction, ephemeral=ephemeral, embed=_list_embed(available, command_names(bot)))
         return
     if tool not in available:
         await deny(interaction, f"`{tool}` is not available here.")
@@ -34,13 +34,15 @@ async def main(bot, interaction: discord.Interaction, tool: str = "") -> None:
     )
 
 
-def _list_embed(available: dict) -> discord.Embed:
+def _list_embed(available: dict, commands: list[str]) -> discord.Embed:
     """Build the all-tools overview embed."""
     embed = discord.Embed(title="bahaa tools", color=discord.Color.blurple())
     rows = [_tool_row(spec) for spec in available.values()]
     embed.description = (
         "\n".join(rows) or "No tools here. A tool needs `config.toml` to appear on Discord."
     )[:4000]
+    listed = " ".join(f"`{name}`" for name in commands)[:1024]
+    embed.add_field(name="Bot commands", value=listed or "none", inline=False)
     embed.set_footer(text="Run with /pipeline · details with /help tool:<name>")
     return embed
 

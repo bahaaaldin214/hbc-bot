@@ -5,7 +5,7 @@ Discord front-end for the `bahaa` lab tools. Runs on `vosslink` as `vosslab-svc`
 - `/pipeline command` — opens a native form built from the command's `args.toml`, asks for a confirm button when the schema says so, then one embed updates live (status, progress bar, log tail, Cancel button) with the full log attached at the end.
 - `/jobs list | show | cancel` — job history (SQLite).
 - `/help [tool]` — tool list / `HELP.md`.
-- `/reload` — rescan the tools folder (tools, `config.toml`, `args.toml`).
+- `/reload` — rescan the tools folder (tools, `config.toml`, `args.toml`), re-register commands, report newer code on GitHub.
 - `/progress pipeline [study]` — GGIR coverage bars per study (runs `pipeline ggir-status`).
 - `/admin reload [force]` — pull the latest bot code and restart.
 

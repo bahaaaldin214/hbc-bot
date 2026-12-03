@@ -34,6 +34,15 @@ def command_error(tool: ToolSpec, command: str) -> str | None:
     return None
 
 
+def command_names(bot) -> list[str]:
+    """Every runnable slash command, read from the command tree (``/group sub``)."""
+    return sorted(
+        f"/{command.qualified_name}"
+        for command in bot.tree.walk_commands()
+        if not isinstance(command, app_commands.Group)
+    )
+
+
 async def deny(interaction: discord.Interaction, message: str) -> None:
     """Refusals and errors are always private (ephemeral), never channel noise."""
     await interaction.response.send_message(message, ephemeral=True)

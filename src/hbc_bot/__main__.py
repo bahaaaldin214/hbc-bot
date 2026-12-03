@@ -68,6 +68,10 @@ class HBCBot(commands.Bot):
             log.warning("HBC_GUILD_ID is not set: server use is refused, only DMs can work")
         loaded = load_commands(self, self.tree)
         log.info("loaded %d slash commands from commands/", loaded)
+        await self.sync_commands()
+
+    async def sync_commands(self) -> None:
+        """Register the loaded slash commands with Discord (global for DMs, plus the lab guild)."""
         # Global sync serves DMs. Discord can take up to ~1h to drop renamed globals
         # from clients, so also copy onto the lab guild for an instant server update.
         synced = await self.tree.sync()

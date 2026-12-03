@@ -5,7 +5,8 @@ import asyncio
 
 import discord
 
-from ._common import deny, visible_tools
+from .. import selfupdate
+from ._common import command_names, deny, visible_tools
 
 
 def default_permissions() -> discord.Permissions:
@@ -14,7 +15,7 @@ def default_permissions() -> discord.Permissions:
 
 
 async def main(bot, interaction: discord.Interaction) -> None:
-    """Rescan BAHAA_TOOLS_DIR (tools, config.toml, args.toml) and report what is available."""
+    """Rescan tools, re-register slash commands, and say if newer bot code is waiting."""
     if not bot.policy.allowed(interaction):
         await deny(interaction, bot.policy.denial_message(interaction))
         return
@@ -31,7 +32,15 @@ async def main(bot, interaction: discord.Interaction) -> None:
     available = visible_tools(bot, interaction)
     runnable = sum(len(spec.runnable_commands()) for spec in available.values())
     text = f"Scanned {total} tools; {len(available)} available here ({runnable} runnable commands)."
-    await interaction.followup.send(text, ephemeral=ephemeral)
+    try:
+        await bot.sync_commands()
+        text += f"\nCommands registered: {', '.join(command_names(bot))}."
+    except discord.HTTPException as error:
+        text += f"\nCommand registration failed ({error.status}); try again in a minute."
+    waiting = await selfupdate.pending()
+    if waiting:
+        text += f"\n**Newer bot code is on GitHub; run `/admin reload` to load it:**\n{waiting}"
+    await interaction.followup.send(text[:2000], ephemeral=ephemeral)
     problems = bot.registry.problems()
     if problems:
         # Broken toml names lab file paths: keep that private (second, ephemeral follow-up).

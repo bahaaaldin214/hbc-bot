@@ -66,6 +66,15 @@ async def update(bash: str) -> tuple[bool, str]:
     return True, f"Updated {before[:7]} -> {after[:7]}.\n{subjects}"
 
 
+async def pending() -> str:
+    """Commits on origin/main that this checkout lacks ("" if none or unreachable)."""
+    code, _ = await _run("git", "fetch", "--quiet", "origin", "main", timeout=30)
+    if code:
+        return ""
+    code, out = await _run("git", "log", "--oneline", "-5", "HEAD..origin/main", timeout=30)
+    return "" if code else out
+
+
 def spawn_restart(bash: str) -> None:
     """Start deploy/restart.sh detached, so it survives killing this process."""
     log_dir = Path.home() / "logs"

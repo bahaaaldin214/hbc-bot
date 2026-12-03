@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from hbc_bot import config, selfupdate
+from hbc_bot.commands import reload as tools_reload
 from hbc_bot.commands.admin import reload
 
 
@@ -100,3 +101,18 @@ def test_find_extras(tmp_path):
         (entry / "cmdline").write_bytes(argv.encode())
         (entry / "cwd").symlink_to(cwd, target_is_directory=True)
     assert _healthcheck().find_extras(repo, 10, proc) == [11]
+
+
+def test_reload_tools_reports_waiting_code(make_cfg, monkeypatch):
+    """/reload re-registers commands and points at /admin reload when GitHub is ahead."""
+    monkeypatch.setattr(selfupdate, "pending", AsyncMock(return_value="abc123 new thing"))
+    bot, interaction, _ = _setup(make_cfg, monkeypatch)
+    bot.policy = MagicMock()
+    bot.registry = MagicMock(scan=MagicMock(return_value=0), visible=MagicMock(return_value={}))
+    bot.registry.problems.return_value = []
+    bot.tree = SimpleNamespace(walk_commands=lambda: [SimpleNamespace(qualified_name="admin reload")])
+    bot.sync_commands = AsyncMock()
+    asyncio.run(tools_reload.main(bot, interaction))
+    text = interaction.followup.send.await_args.args[0]
+    bot.sync_commands.assert_awaited_once()
+    assert "/admin reload" in text and "abc123" in text

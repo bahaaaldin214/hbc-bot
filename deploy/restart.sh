@@ -3,6 +3,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# A "sudo -u ... -i" shell has no XDG_RUNTIME_DIR; without it systemctl --user cannot see the unit.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 UNIT="hbc-bot.service"
 PID_FILE="${REPO_DIR}/data/hbc-bot.pid"
 LOG_FILE="${HOME}/logs/hbc-bot.log"
@@ -16,6 +18,13 @@ use_systemd() {
 }
 
 if use_systemd; then
+  # A copy started from the pidfile would answer every command a second time.
+  OLD_PID="$(cat "${PID_FILE}" 2>/dev/null || true)"
+  if [[ -n "${OLD_PID}" ]] && grep -qa hbc_bot "/proc/${OLD_PID}/cmdline" 2>/dev/null; then
+    echo "stopping extra copy pid ${OLD_PID}"
+    kill "${OLD_PID}" 2>/dev/null || true
+  fi
+  rm -f "${PID_FILE}"
   systemctl --user daemon-reload
   systemctl --user restart "${UNIT}"
   systemctl --user --no-pager --full status "${UNIT}" | head -n 12 || true

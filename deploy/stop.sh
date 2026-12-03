@@ -2,6 +2,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# A "sudo -u ... -i" shell has no XDG_RUNTIME_DIR; without it systemctl --user cannot see the unit.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 UNIT="hbc-bot.service"
 PID_FILE="${REPO_DIR}/data/hbc-bot.pid"
 

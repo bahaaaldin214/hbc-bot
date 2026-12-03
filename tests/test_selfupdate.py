@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from hbc_bot import selfupdate
+from hbc_bot import config, selfupdate
 from hbc_bot.commands.admin import reload
 
 
@@ -71,3 +71,32 @@ def test_reload(make_cfg, monkeypatch, ok, active, force, restarts):
     asyncio.run(reload.main(bot, interaction, force))
     assert len(spawned) == restarts
     assert bot.jobs.cancel.call_count == (len(active) if force else 0)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [("", None), ("host:8888", "http://host:8888"), ("http://host:8888/", "http://host:8888/")],
+)
+def test_proxy_url(monkeypatch, value, expected):
+    """A proxy without a scheme still becomes a usable URL."""
+    monkeypatch.delenv("HBC_PROXY", raising=False)
+    monkeypatch.setenv("https_proxy", value)
+    assert config._proxy_url() == expected
+
+
+def test_find_extras(tmp_path):
+    """Only other bot processes started from this clone are reported."""
+    repo, other, proc = tmp_path / "repo", tmp_path / "other", tmp_path / "proc"
+    repo.mkdir()
+    other.mkdir()
+    for pid, argv, cwd in [
+        (10, "python\0-m\0hbc_bot\0", repo),  # the service
+        (11, "python\0-m\0hbc_bot\0", repo),  # extra copy
+        (12, "python\0-m\0hbc_bot\0", other),  # someone else's clone
+        (13, "bash\0-c\0echo hbc_bot\0", repo),
+    ]:
+        entry = proc / str(pid)
+        entry.mkdir(parents=True)
+        (entry / "cmdline").write_bytes(argv.encode())
+        (entry / "cwd").symlink_to(cwd, target_is_directory=True)
+    assert _healthcheck().find_extras(repo, 10, proc) == [11]

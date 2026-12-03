@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -78,6 +79,24 @@ def find_pid(repo: Path) -> int | None:
     return pid
 
 
+def find_extras(repo: Path, keep: int | None, proc: Path = Path("/proc")) -> list[int]:
+    """PIDs of bot processes running from this clone other than ``keep`` (double replies)."""
+    extras = []
+    for entry in proc.iterdir():
+        if not entry.name.isdigit() or int(entry.name) == keep:
+            continue
+        try:
+            argv = (entry / "cmdline").read_bytes().split(b"\0")
+            if b"hbc_bot" not in argv or b"-m" not in argv:
+                continue
+            if (entry / "cwd").resolve() != repo.resolve():
+                continue
+        except OSError:  # gone already, or another user's process
+            continue
+        extras.append(int(entry.name))
+    return extras
+
+
 def main() -> int:
     """Check once; restart through deploy/restart.sh when needed."""
     import fcntl  # Linux only; imported here so the helpers stay testable on Windows.
@@ -87,6 +106,7 @@ def main() -> int:
     ap.add_argument("--stale-s", type=float, default=600.0)
     args = ap.parse_args()
 
+    os.environ.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
     repo = Path(__file__).resolve().parents[1]
     (repo / "data").mkdir(exist_ok=True)
     if (repo / "data" / "stopped").exists():
@@ -98,6 +118,14 @@ def main() -> int:
         except BlockingIOError:
             return 0
         pid = find_pid(repo)
+        # With no known main process, leave it to restart.sh rather than guessing.
+        for extra in find_extras(repo, pid) if pid else []:
+            print(f"{time.strftime('%F %T')} [healthcheck] stopping extra copy pid {extra}", flush=True)
+            if not args.dry_run:
+                try:
+                    os.kill(extra, signal.SIGTERM)
+                except OSError:
+                    pass
         started = os.stat(f"/proc/{pid}").st_mtime if pid else 0.0
         beat = read_beat(data_dir(repo) / "heartbeat")
         reason = diagnose(pid, started, beat, time.time(), args.stale_s)

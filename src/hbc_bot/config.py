@@ -27,6 +27,14 @@ def _ids(name: str) -> frozenset[int]:
     return frozenset(int(p) for p in os.environ.get(name, "").replace(" ", "").split(",") if p)
 
 
+def _proxy_url() -> str | None:
+    """HBC_PROXY or https_proxy as a full URL (curl accepts host:port, aiohttp does not)."""
+    value = (os.environ.get("HBC_PROXY") or os.environ.get("https_proxy") or "").strip()
+    if not value:
+        return None
+    return value if "://" in value else f"http://{value}"
+
+
 @dataclass(frozen=True)
 class Config:
     """Runtime settings for the Discord bot (token, trusted guild, DM allowlist, paths)."""
@@ -108,5 +116,5 @@ class Config:
             max_upload_bytes=int(os.environ.get("HBC_MAX_UPLOAD_BYTES") or (8 * 1024 * 1024)),
             confirm_timeout_s=float(os.environ.get("HBC_CONFIRM_TIMEOUT_S") or 300),
             # discord.py ignores the standard proxy variables, so pass it explicitly.
-            proxy=os.environ.get("HBC_PROXY") or os.environ.get("https_proxy") or None,
+            proxy=_proxy_url(),
         )

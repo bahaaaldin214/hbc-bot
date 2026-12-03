@@ -2,6 +2,39 @@
 
 Clone lives at `~/hbc-bot` as `vosslab-svc`. Secrets stay in gitignored `.env`.
 
+## Runbook (vosslink)
+
+Normal life needs no shell: cron keeps the bot up, `/admin reload` deploys.
+
+| Task | How |
+|------|-----|
+| Deploy new code | push to `main`, then `/admin reload` |
+| First install / repair | `sudo -u vosslab-svc -i`, then `bash ~/hbc-bot/deploy/install.sh` |
+| Change token or settings | edit `~/hbc-bot/.env`, then `~/hbc-bot/deploy/restart.sh` |
+| Bot silent | `tail -n 80 ~/logs/hbc-bot.log` (the journal is not readable by `vosslab-svc`) |
+| Health check history | `tail ~/logs/hbc-bot-update.log` |
+| Stop on purpose | `~/hbc-bot/deploy/stop.sh` (stays off until `restart.sh`) |
+
+### Network: vosslink needs the proxy
+
+Direct connections to Discord never complete; traffic must go through
+`proxy.divms.uiowa.edu:8888` (the machine's own `https_proxy`, no login needed).
+`install.sh` copies the shell's proxy variables into `.env`, because the service and cron
+do not inherit them. The bot uses `HBC_PROXY`, else `https_proxy`, and adds `http://`
+when missing. Replacing `.env` drops those lines: run `install.sh` again afterwards.
+
+### Problems already solved (first install, 2026-12-03)
+
+| Symptom | Cause | Handled by |
+|---------|-------|------------|
+| `No module named pip` | half-built system-Python venv | `install.sh` builds a conda env in `.venv/` |
+| running but silent, sockets in `SYN-SENT` | bot bypassed the proxy | `install.sh` + `config.py` |
+| `InvalidURL: proxy.divms...:8888` | proxy variable without `http://` | `config.py` |
+| two bot processes | shell without `XDG_RUNTIME_DIR` fell back to pidfile mode | deploy scripts set it; `healthcheck.py` stops extra copies |
+
+Discord permissions are set once under Server Settings -> Integrations -> hbc-bot
+(`/pipeline`, `/jobs`, `/reload`, `/admin` start admin-only).
+
 ## Quick install
 
 ```bash

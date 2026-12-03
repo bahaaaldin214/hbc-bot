@@ -49,6 +49,6 @@ if [[ ! -f "${REPO_DIR}/.env" ]]; then
 fi
 
 cd "${REPO_DIR}"
-nohup .venv/bin/python -m hbc_bot >>"${LOG_FILE}" 2>&1 &
+nohup .venv/bin/python -m hbc_bot >>"${LOG_FILE}" 2>&1 9>&- &
 echo $! >"${PID_FILE}"
 echo "started pid $(cat "${PID_FILE}") log=${LOG_FILE}"

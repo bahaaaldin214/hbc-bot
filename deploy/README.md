@@ -2,6 +2,15 @@
 
 Clone lives at `~/hbc-bot` as `vosslab-svc`. Secrets stay in gitignored `.env`.
 
+## Quick install
+
+```bash
+git clone https://github.com/bahaaaldin214/hbc-bot.git ~/hbc-bot
+bash ~/hbc-bot/deploy/install.sh
+```
+
+Does venv, `.env` prompts, service, cron, start. Safe to re-run. Manual steps below.
+
 ## One-time setup
 
 ```bash

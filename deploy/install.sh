@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Install (or repair) hbc-bot on the lab Linux box and start it. No sudo, safe to re-run.
+#
+#   git clone https://github.com/bahaaaldin214/hbc-bot.git ~/hbc-bot
+#   bash ~/hbc-bot/deploy/install.sh
+#
+# Prompts for any missing .env value. Override the interpreter with PYTHON=/path/to/python3.
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PYTHON="${PYTHON:-python3}"
+ENV_FILE="${REPO_DIR}/.env"
+UNIT="hbc-bot.service"
+UNIT_DIR="${HOME}/.config/systemd/user"
+
+die() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+# Print the value of KEY in .env (empty if unset).
+env_get() {
+  sed -n "s/^$1=//p" "${ENV_FILE}" | tail -n 1 | tr -d '\r'
+}
+
+# Replace or append KEY=VALUE in .env without exposing VALUE in the process list.
+env_set() {
+  local tmp="${ENV_FILE}.tmp"
+  { grep -v "^$1=" "${ENV_FILE}" || true; printf '%s=%s\n' "$1" "$2"; } >"${tmp}"
+  mv "${tmp}" "${ENV_FILE}"
+}
+
+# Ask for KEY if .env has no value. Third argument "secret" hides the input.
+env_ask() {
+  local value=""
+  [[ -n "$(env_get "$1")" ]] && return 0
+  if [[ "${3:-}" == "secret" ]]; then
+    read -r -s -p "$2: " value || true
+    echo
+  else
+    read -r -p "$2: " value || true
+  fi
+  value="${value//[[:space:]]/}"
+  [[ -n "${value}" ]] || die "$1 is required"
+  env_set "$1" "${value}"
+}
+
+cd "${REPO_DIR}"
+
+echo "== 1/4 python"
+command -v "${PYTHON}" >/dev/null 2>&1 || die "${PYTHON} not found"
+"${PYTHON}" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' \
+  || die "${PYTHON} is older than 3.10; re-run with PYTHON=/path/to/newer/python3"
+[[ -x .venv/bin/python ]] || "${PYTHON}" -m venv .venv
+.venv/bin/python -m pip install -q -e .
+
+echo "== 2/4 settings (.env)"
+umask 077
+[[ -f "${ENV_FILE}" ]] || cp .env.example "${ENV_FILE}"
+chmod 600 "${ENV_FILE}"
+env_ask DISCORD_TOKEN "Discord bot token (hidden)" secret
+env_ask HBC_GUILD_ID "Discord server ID"
+env_ask HBC_DM_USER_IDS "Discord user IDs allowed to DM the bot (comma separated)"
+[[ -n "$(env_get BAHAA_TOOLS_DIR)" ]] \
+  || env_set BAHAA_TOOLS_DIR /mnt/nfs/lss/vosslabhpc/Users/bahaa/tools
+TOOLS_DIR="$(env_get BAHAA_TOOLS_DIR)"
+[[ -f "${TOOLS_DIR}/bahaa" ]] || die "no bahaa launcher in ${TOOLS_DIR} (is LSS mounted?)"
+
+echo "== 3/4 service"
+mkdir -p "${HOME}/logs" data
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+# A user unit only survives logout with linger on; otherwise run from a pidfile.
+if [[ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null || true)" == "yes" ]] \
+  && systemctl --user show-environment >/dev/null 2>&1; then
+  mkdir -p "${UNIT_DIR}"
+  cp "deploy/${UNIT}" "${UNIT_DIR}/${UNIT}"
+  ./deploy/stop.sh >/dev/null 2>&1 || true
+  systemctl --user daemon-reload
+  systemctl --user enable "${UNIT}"
+  echo "mode: systemd user unit"
+else
+  if [[ -f "${UNIT_DIR}/${UNIT}" ]]; then
+    systemctl --user disable --now "${UNIT}" >/dev/null 2>&1 || true
+    rm -f "${UNIT_DIR}/${UNIT}"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+  fi
+  echo "mode: pidfile (no linger); cron restarts the bot if it dies or the box reboots"
+fi
+./deploy/restart.sh
+
+echo "== 4/4 cron auto-update"
+CRON_LINE="*/2 * * * * XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR} ${REPO_DIR}/deploy/auto-update.sh >> ${HOME}/logs/hbc-bot-update.log 2>&1"
+{ crontab -l 2>/dev/null | grep -v 'deploy/auto-update.sh' || true; echo "${CRON_LINE}"; } | crontab -
+
+sleep 5
+./deploy/status.sh || die "bot is not running; check ${HOME}/logs/hbc-bot.log or: journalctl --user -u hbc-bot"
+echo "OK: hbc-bot running. Stop any other copy using the same token (double replies)."

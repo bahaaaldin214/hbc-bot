@@ -5,6 +5,10 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 UNIT="hbc-bot.service"
 PID_FILE="${REPO_DIR}/data/hbc-bot.pid"
 
+# Tells healthcheck.py this stop is intentional.
+mkdir -p "${REPO_DIR}/data"
+touch "${REPO_DIR}/data/stopped"
+
 if command -v systemctl >/dev/null 2>&1 && systemctl --user cat "${UNIT}" >/dev/null 2>&1; then
   systemctl --user stop "${UNIT}"
   echo "stopped systemd --user ${UNIT}"

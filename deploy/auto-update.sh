@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Pull origin/main when it moves, reinstall editable package, restart hbc-bot.
-# No sudo. Safe to run from cron every 1–5 minutes.
+# No sudo. Safe to run from cron every 1â€“5 minutes.
 #
 #   deploy/auto-update.sh
 #   deploy/auto-update.sh --force   # restart even if SHA unchanged
+#   deploy/auto-update.sh --no-restart  # pull + reinstall only (used by /admin reload)
 #
 set -euo pipefail
 
@@ -14,12 +15,14 @@ LOCK_DIR="${REPO_DIR}/data"
 LOCK_FILE="${LOCK_DIR}/auto-update.lock"
 LOG_PREFIX="[hbc-bot-update]"
 FORCE=0
+NO_RESTART=0
 
 for arg in "$@"; do
   case "$arg" in
     --force) FORCE=1 ;;
+    --no-restart) NO_RESTART=1 ;;
     -h|--help)
-      sed -n '2,12p' "$0"
+      sed -n '2,9p' "$0"
       exit 0
       ;;
   esac
@@ -33,12 +36,12 @@ if command -v flock >/dev/null 2>&1; then
   exec 9>"${LOCK_FILE}"
   if ! flock -n 9; then
     echo "${LOG_PREFIX} another update running; exit"
-    exit 0
+    exit $((NO_RESTART * 75))
   fi
 else
   if ! mkdir "${LOCK_FILE}.d" 2>/dev/null; then
     echo "${LOG_PREFIX} another update running; exit"
-    exit 0
+    exit $((NO_RESTART * 75))
   fi
   trap 'rmdir "${LOCK_FILE}.d" 2>/dev/null || true' EXIT
 fi
@@ -76,13 +79,17 @@ else
   echo "${LOG_PREFIX} already at ${LOCAL_SHA:0:7}"
 fi
 
-if [[ "${CHANGED}" -eq 1 ]]; then
+if [[ "${CHANGED}" -eq 1 || "${NO_RESTART}" -eq 1 ]]; then
   if [[ ! -x .venv/bin/python ]]; then
     echo "${LOG_PREFIX} ERROR: no .venv; run deploy/install.sh" >&2
     exit 1
   fi
   echo "${LOG_PREFIX} pip install -e ."
   .venv/bin/pip install -q -e .
+fi
+
+if [[ "${NO_RESTART}" -eq 1 ]]; then
+  exit 0
 fi
 
 if [[ "${CHANGED}" -eq 1 || "${FORCE}" -eq 1 ]]; then

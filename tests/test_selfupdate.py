@@ -1,0 +1,73 @@
+"""Health check decisions, heartbeat and the /admin reload flow."""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import os
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from hbc_bot import selfupdate
+from hbc_bot.commands.admin import reload
+
+
+def _healthcheck():
+    """Load deploy/healthcheck.py (not part of the package)."""
+    path = Path(__file__).resolve().parents[1] / "deploy" / "healthcheck.py"
+    spec = importlib.util.spec_from_file_location("healthcheck", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(
+    "pid, started, beat, restart",
+    [
+        (None, 0, None, True),
+        (5, 990, None, False),  # just started, not connected yet
+        (5, 0, None, True),  # never connected
+        (5, 0, (5, 990), False),
+        (5, 0, (5, 100), True),  # hung
+        (5, 990, (4, 100), False),  # beat left by the previous process
+    ],
+)
+def test_diagnose(pid, started, beat, restart):
+    """Restart only for a dead or silent process."""
+    assert (_healthcheck().diagnose(pid, started, beat, 1000, 600) is not None) is restart
+
+
+def test_beat_roundtrip(tmp_path):
+    """The health check reads what the bot writes."""
+    selfupdate.write_beat(tmp_path)
+    assert _healthcheck().read_beat(tmp_path / "heartbeat")[0] == os.getpid()
+
+
+def _setup(make_cfg, monkeypatch, *, ok=True, active=()):
+    """Fake bot and interaction with update/restart stubbed out."""
+    spawned: list[str] = []
+    monkeypatch.setattr(selfupdate, "update", AsyncMock(return_value=(ok, "msg")))
+    monkeypatch.setattr(selfupdate, "spawn_restart", spawned.append)
+    jobs = SimpleNamespace(active={i: None for i in active}, cancel=MagicMock(), wait=AsyncMock())
+    bot = SimpleNamespace(cfg=make_cfg(), jobs=jobs)
+    interaction = MagicMock()
+    interaction.guild_id = 1
+    interaction.channel_id = 222
+    interaction.response.send_message = AsyncMock()
+    interaction.response.defer = AsyncMock()
+    interaction.followup.send = AsyncMock()
+    return bot, interaction, spawned
+
+
+@pytest.mark.parametrize(
+    "ok, active, force, restarts",
+    [(True, (), False, 1), (False, (), False, 0), (True, (3,), False, 0), (True, (3,), True, 1)],
+)
+def test_reload(make_cfg, monkeypatch, ok, active, force, restarts):
+    """Restart only after a good update, and never over running jobs unless forced."""
+    bot, interaction, spawned = _setup(make_cfg, monkeypatch, ok=ok, active=active)
+    asyncio.run(reload.main(bot, interaction, force))
+    assert len(spawned) == restarts
+    assert bot.jobs.cancel.call_count == (len(active) if force else 0)

@@ -1,6 +1,3 @@
-# Add to vosslab-svc crontab (no sudo). Example:
-#   crontab -e
-# or append via: (crontab -l 2>/dev/null; cat ~/hbc-bot/deploy/crontab.example | grep -v '^#') | crontab -
-#
-# Every 2 minutes: fetch main, ff-only pull if moved, pip install -e ., restart.
-*/2 * * * * /home/vosslab-svc/hbc-bot/deploy/auto-update.sh >> /home/vosslab-svc/logs/hbc-bot-update.log 2>&1
+# vosslab-svc crontab. deploy/install.sh writes this line for you.
+# Every 2 minutes: restart the bot if it is dead or hung. Code updates come from /admin reload.
+*/2 * * * * XDG_RUNTIME_DIR=/run/user/<uid> /home/vosslab-svc/hbc-bot/.venv/bin/python /home/vosslab-svc/hbc-bot/deploy/healthcheck.py >> /home/vosslab-svc/logs/hbc-bot-update.log 2>&1

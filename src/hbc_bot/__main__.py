@@ -1,6 +1,7 @@
 """Entry point: python -m hbc_bot"""
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import discord
@@ -12,6 +13,7 @@ from .config import Config
 from .jobs import JobManager
 from .policy import Policy
 from .registry import Registry
+from .selfupdate import write_beat
 
 log = logging.getLogger("hbc_bot")
 
@@ -36,9 +38,21 @@ class HBCBot(commands.Bot):
         self.registry = Registry(cfg.tools_dir)
         self.policy = Policy(cfg)
         self.jobs: JobManager | None = None
+        self._heartbeat_task: asyncio.Task | None = None
+
+    async def _heartbeat(self) -> None:
+        """Write the heartbeat file while connected; silence makes the health check restart us."""
+        while not self.is_closed():
+            if self.is_ready():
+                try:
+                    write_beat(self.cfg.data_dir)
+                except OSError:
+                    log.exception("could not write heartbeat")
+            await asyncio.sleep(30)
 
     async def setup_hook(self) -> None:
         """Scan tools, load file-based commands, sync slash commands."""
+        self._heartbeat_task = asyncio.create_task(self._heartbeat())
         self.jobs = JobManager(self.cfg.db_path, self.cfg.log_dir, self.cfg.job_timeout_s)
         n = self.registry.scan()
         log.info("found %d tools in %s", n, self.cfg.tools_dir)

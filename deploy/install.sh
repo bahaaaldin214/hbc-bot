@@ -102,9 +102,9 @@ else
 fi
 ./deploy/restart.sh
 
-echo "== 4/4 cron auto-update"
-CRON_LINE="*/2 * * * * XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR} ${REPO_DIR}/deploy/auto-update.sh >> ${HOME}/logs/hbc-bot-update.log 2>&1"
-{ crontab -l 2>/dev/null | grep -v 'deploy/auto-update.sh' || true; echo "${CRON_LINE}"; } | crontab -
+echo "== 4/4 cron health check"
+CRON_LINE="*/2 * * * * XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR} ${REPO_DIR}/.venv/bin/python ${REPO_DIR}/deploy/healthcheck.py >> ${HOME}/logs/hbc-bot-update.log 2>&1"
+{ crontab -l 2>/dev/null | grep -v -e 'deploy/auto-update.sh' -e 'deploy/healthcheck.py' || true; echo "${CRON_LINE}"; } | crontab -
 
 sleep 5
 ./deploy/status.sh || die "bot is not running; check ${HOME}/logs/hbc-bot.log or: journalctl --user -u hbc-bot"

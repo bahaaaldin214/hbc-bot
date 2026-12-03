@@ -39,5 +39,5 @@ Minimize our logic; maximize Discord's. Before adding a gate, parser, or flow, c
 - All execution goes through `policy.py` and `JobManager.submit`, including any future LLM path.
 - Tests: `.venv/Scripts/python -m pytest` (Windows) / `.venv/bin/python -m pytest`. Discord flows are tested with fake interactions (`tests/test_launch.py`).
 - Production host: vosslink, user `vosslab-svc`, clone at `~/hbc-bot`.
-- Deploy: systemd user unit `deploy/hbc-bot.service` + cron `deploy/auto-update.sh` (poll `origin/main`, ff-only pull, restart). No sudo. Details: `deploy/README.md`.
-- Shell scripts must stay Unix LF (`.gitattributes`); regenerate deploy scripts with `python deploy/_write_deploy_scripts.py` if editing on Windows.
+- Deploy: `deploy/install.sh`; code updates via `/admin reload` (runs `deploy/auto-update.sh --no-restart`); cron runs `deploy/healthcheck.py`. No sudo. Details: `deploy/README.md`.
+- Shell scripts must stay Unix LF (`.gitattributes`).

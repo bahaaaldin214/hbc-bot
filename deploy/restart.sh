@@ -8,6 +8,7 @@ PID_FILE="${REPO_DIR}/data/hbc-bot.pid"
 LOG_FILE="${HOME}/logs/hbc-bot.log"
 
 mkdir -p "${REPO_DIR}/data" "${HOME}/logs"
+rm -f "${REPO_DIR}/data/stopped"
 
 use_systemd() {
   command -v systemctl >/dev/null 2>&1 \
@@ -49,6 +50,10 @@ if [[ ! -f "${REPO_DIR}/.env" ]]; then
 fi
 
 cd "${REPO_DIR}"
+# Called from the bot itself, we inherit its old .env values, which would beat the file.
+while IFS='=' read -r key _; do
+  if [[ "${key}" =~ ^[A-Z_][A-Z0-9_]*$ ]]; then unset "${key}"; fi
+done <.env
 nohup .venv/bin/python -m hbc_bot >>"${LOG_FILE}" 2>&1 9>&- &
 echo $! >"${PID_FILE}"
 echo "started pid $(cat "${PID_FILE}") log=${LOG_FILE}"

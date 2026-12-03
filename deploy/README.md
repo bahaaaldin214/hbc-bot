@@ -9,7 +9,7 @@ git clone https://github.com/bahaaaldin214/hbc-bot.git ~/hbc-bot
 bash ~/hbc-bot/deploy/install.sh
 ```
 
-Does conda env (in `.venv/`), `.env` prompts, service, cron, start. Safe to re-run. Manual steps below.
+Does conda env (in `.venv/`), `.env` prompts, service, health-check cron, start. Safe to re-run. Manual steps below.
 
 ## One-time setup
 
@@ -32,7 +32,7 @@ systemctl --user enable --now hbc-bot
 
 # 2b) Or skip systemd — auto-update.sh uses pidfile + nohup fallback
 
-# 3) Cron auto-deploy (pull main + relaunch when SHA changes)
+# 3) Cron health check
 mkdir -p ~/logs
 crontab -e
 # paste the line from deploy/crontab.example
@@ -40,25 +40,25 @@ crontab -e
 
 ## Day to day
 
-Merge/push to `main` on GitHub. Within ~2 minutes cron runs `deploy/auto-update.sh`:
+Push to `main`, then run `/admin reload` in Discord. It pulls (fast-forward only, refuses a
+dirty tree), reinstalls, checks that the new code imports (rolls back if not) and restarts.
+It refuses while jobs run unless `force: True`.
 
-1. `git fetch` + compare SHA to `origin/main`
-2. `git merge --ff-only` if moved (aborts if tracked files dirty)
-3. `.venv/bin/pip install -e .`
-4. `deploy/restart.sh` (`systemctl --user restart` or pidfile relaunch)
+Cron runs `deploy/healthcheck.py` every 2 minutes. It restarts the bot if the process is gone,
+or has written no heartbeat (`data/heartbeat`) for 10 minutes. It does not pull code.
 
 Manual:
 
 ```bash
-~/hbc-bot/deploy/auto-update.sh          # normal
-~/hbc-bot/deploy/auto-update.sh --force  # restart even if SHA same
+~/hbc-bot/deploy/auto-update.sh          # pull + restart if moved
+~/hbc-bot/deploy/restart.sh
+~/hbc-bot/deploy/stop.sh                 # stays stopped until restart.sh
 ~/hbc-bot/deploy/status.sh
-~/hbc-bot/deploy/stop.sh
 tail -f ~/logs/hbc-bot-update.log
 ```
 
 ## Notes
 
-- No GitHub Actions runner required on vosslink; cron polls git.
+- No GitHub Actions runner required on vosslink.
 - Private repo: `vosslab-svc` needs read access (deploy key or HTTPS credential).
 - Running jobs die on restart (see README “Not built yet”).

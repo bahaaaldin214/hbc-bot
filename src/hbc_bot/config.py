@@ -47,6 +47,7 @@ class Config:
     max_log_upload_bytes: int
     max_upload_bytes: int
     confirm_timeout_s: float
+    proxy: str | None = None
 
     @property
     def db_path(self) -> Path:
@@ -106,4 +107,6 @@ class Config:
             max_log_upload_bytes=int(os.environ.get("HBC_MAX_LOG_UPLOAD_BYTES") or (8 * 1024 * 1024)),
             max_upload_bytes=int(os.environ.get("HBC_MAX_UPLOAD_BYTES") or (8 * 1024 * 1024)),
             confirm_timeout_s=float(os.environ.get("HBC_CONFIRM_TIMEOUT_S") or 300),
+            # discord.py ignores the standard proxy variables, so pass it explicitly.
+            proxy=os.environ.get("HBC_PROXY") or os.environ.get("https_proxy") or None,
         )

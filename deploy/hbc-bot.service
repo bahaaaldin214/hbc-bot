@@ -14,6 +14,9 @@ Wants=network-online.target
 [Service]
 WorkingDirectory=%h/hbc-bot
 ExecStart=%h/hbc-bot/.venv/bin/python -m hbc_bot
+# The user journal is not readable by vosslab-svc, so log to a file.
+StandardOutput=append:%h/logs/hbc-bot.log
+StandardError=append:%h/logs/hbc-bot.log
 Restart=on-failure
 RestartSec=10
 

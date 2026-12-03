@@ -27,6 +27,7 @@ class HBCBot(commands.Bot):
             command_prefix=commands.when_mentioned,
             intents=discord.Intents.default(),
             help_command=None,
+            proxy=cfg.proxy,
             # Discord-native "where": server always, bot DM only when enabled, and
             # never as a user-installed app (commands would follow users elsewhere).
             allowed_contexts=app_commands.AppCommandContext(

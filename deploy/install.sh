@@ -75,6 +75,10 @@ chmod 600 "${ENV_FILE}"
 env_ask DISCORD_TOKEN "Discord bot token (hidden)" secret
 env_ask HBC_GUILD_ID "Discord server ID"
 env_ask HBC_DM_USER_IDS "Discord user IDs allowed to DM the bot (comma separated)"
+# The service and cron do not see the login shell's proxy settings, so keep a copy in .env.
+for key in http_proxy https_proxy no_proxy; do
+  if [[ -n "${!key:-}" && -z "$(env_get "${key}")" ]]; then env_set "${key}" "${!key}"; fi
+done
 [[ -n "$(env_get BAHAA_TOOLS_DIR)" ]] \
   || env_set BAHAA_TOOLS_DIR /mnt/nfs/lss/vosslabhpc/Users/bahaa/tools
 TOOLS_DIR="$(env_get BAHAA_TOOLS_DIR)"

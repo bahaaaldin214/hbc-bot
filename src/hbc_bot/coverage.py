@@ -36,6 +36,7 @@ class SubjectStatus:
     sessions: tuple[str, ...] = ()
     raw_files: int = 0  # RDSS RAW.csv downloads matched via the manifest
     test_files: int = 0  # CSVs in the vosslnx OBS test folder (--also-check-obs-test)
+    lab_ids: tuple[str, ...] = ()  # from the boost-act manifest (data.json, built from REDCap)
 
 
 def _study_name(band: str) -> str:
@@ -58,20 +59,21 @@ def parse_subjects(text: str) -> list[SubjectStatus]:
     """Read per-subject rows (plus their rdss / obs-test lines) from status_subjects.py."""
     row = re.compile(
         r"^(\d{4}) band=(\S+) obs_csv=(\d+) int_csv=(\d+) obs_ggir=(True|False) "
-        r"int_ggir=(True|False) obs_ses=(.*?) int_ses=(.*?) manifest_n="
+        r"int_ggir=(True|False) obs_ses=(.*?) int_ses=(.*?) manifest_n=\d+ labs=(.*)$"
     )
     test = re.compile(r"^(\d{4}) obs-test csv=(\d+) ")
     rows: dict[str, SubjectStatus] = {}
     last: SubjectStatus | None = None
     for line in text.splitlines():
         if match := row.match(line):
-            sid, band, obs_csv, int_csv, obs_ggir, int_ggir, obs_ses, int_ses = match.groups()
+            sid, band, obs_csv, int_csv, obs_ggir, int_ggir, obs_ses, int_ses, labs = match.groups()
             last = rows[sid] = SubjectStatus(
                 subject=sid,
                 study=_study_name(band),
                 csv_files=int(obs_csv) + int(int_csv),
                 has_ggir="True" in (obs_ggir, int_ggir),
                 sessions=tuple(sorted(set(_sessions(obs_ses) + _sessions(int_ses)))),
+                lab_ids=tuple(re.findall(r"\d+", labs)),
             )
         elif line.startswith("  rdss: ") and last is not None:
             last.raw_files = len([p for p in line[len("  rdss: ") :].split(", ") if p.strip()])

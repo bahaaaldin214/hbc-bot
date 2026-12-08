@@ -27,8 +27,13 @@ def _subject_line(row: SubjectStatus) -> str:
             f"⬜ Not ready: {row.raw_files} watch download(s) found in the lab archive, "
             "not yet prepared for processing."
         )
+    elif row.lab_ids:
+        body = f"⬜ No watch downloads in the lab archive yet (lab ID {', '.join(row.lab_ids)})."
     else:
-        body = "⬜ No watch data found yet."
+        body = (
+            "⬜ Not in the pipeline's participant list (no lab ID), so it can't look for "
+            "watch downloads. Check REDCap for its lab ID; the list may need a refresh."
+        )
     lines = [f"{head}: {body}"]
     if row.test_files:
         lines.append(f"  · Also {row.test_files} file(s) in the observational test folder.")

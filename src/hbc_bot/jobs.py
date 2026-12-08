@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
-from . import progress, runner
+from . import progress, runner, summaries
 from .lanes import Lane
 
 
@@ -87,6 +87,7 @@ class Job:
     stage: str = ""  # last "::stage" line from the wrappers
     files: list[str] = field(default_factory=list)  # "::file" outputs to post
     tail: deque[str] = field(default_factory=lambda: deque(maxlen=12))
+    summary: list[str] = field(default_factory=list)  # plain-language result, replaces tail
     changed: asyncio.Event = field(default_factory=asyncio.Event)
 
     @property
@@ -101,6 +102,15 @@ class Job:
     def title(self) -> str:
         """Short command line for embeds and logs."""
         return f"bahaa {self.tool} {self.command} {self.args}".rstrip()
+
+
+def _summary_for(job: Job) -> list[str]:
+    """Plain-language summary from the full job log; [] if none applies or the log is unreadable."""
+    try:
+        text = Path(job.log_path).read_text(encoding="utf-8", errors="replace")
+    except (OSError, TypeError):
+        return []
+    return summaries.summarize(job.tool, job.command, text)
 
 
 class JobManager:
@@ -236,6 +246,8 @@ class JobManager:
             job.tail.append(f"{type(exc).__name__}: {exc}")
         finally:
             job.ended_at = time.time()
+            if job.status == JobStatus.SUCCEEDED.value:
+                job.summary = _summary_for(job)
             self._save(job)
             self.active.pop(job.id, None)
             self._tasks.pop(job.id, None)

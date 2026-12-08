@@ -21,7 +21,8 @@ Minimize our logic; maximize Discord's. Before adding a gate, parser, or flow, c
 - **Bot-side gates (`policy.py`), only these:** trusted server `HBC_GUILD_ID` (command permissions are per server), DM allowlist `HBC_ALLOW_DM` + `HBC_DM_USER_IDS`, tool `config.toml` (surface + host), and button presses (requester-only; buttons are outside command permissions).
 - **Collecting args:** `ui/forms.py` maps `args.toml` kinds to modal components. The UI only collects; `toolargs.validate` decides. Never add a free-text args option or parse arguments in a command module.
 - **Confirm:** a button (`PromptView`), driven by a `confirm` arg in `args.toml`. Never "type yes".
-- **Errors / refusals:** always ephemeral (`_common.deny`). `HBC_PUBLIC_CHANNEL_IDS` only affects informational replies (persistent there, ephemeral elsewhere; a later sticky progress channel reuses it + pin/edit); job embeds are always public.
+- **Errors / refusals:** always ephemeral (`_common.deny`), as are the launch form prompts. Informational replies (`/help`, `/jobs`, `/progress`, `/reload`) and job embeds are always public so they stay in history. `HBC_PUBLIC_CHANNEL_IDS` is reserved for a later sticky progress channel (pin/edit).
+- **Job embeds are for non-engineers:** when a command has a summarizer in `summaries.py`, the finished embed shows that plain-language summary instead of raw output (raw stays in the job log). Add one per command whose output is not human-readable.
 
 ## Tool contract (config.toml / args.toml)
 

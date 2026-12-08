@@ -73,14 +73,13 @@ class Config:
         return self.data_dir / "uploads"
 
     def ephemeral_for(self, channel_id: int | None, guild_id: int | None = None) -> bool:
-        """Return True if slash replies should be Discord-ephemeral.
+        """Return True if informational slash replies should be Discord-ephemeral.
 
-        False → reply stays in history (public channels + DMs).
-        Ephemeral replies are invoker-only and never become normal channel messages.
+        Always False: Discord drops ephemeral replies on reload / dismiss, and the lab
+        wants results kept in channel history. Refusals and errors stay private via
+        ``_common.deny`` and the launch form's own prompts, not through this.
         """
-        if guild_id is None:
-            return False
-        return not (channel_id is not None and channel_id in self.public_channel_ids)
+        return False
 
     @classmethod
     def from_env(cls) -> "Config":

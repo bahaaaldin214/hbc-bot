@@ -138,11 +138,11 @@ def test_stale_jobs_marked_interrupted(tmp_path: Path) -> None:
     assert asyncio.run(go()) == JobStatus.INTERRUPTED.value
 
 
-def test_ephemeral_for_public_channels(make_cfg) -> None:
-    """Public channels and DMs keep history; other guild channels stay ephemeral."""
+def test_info_replies_stay_in_history(make_cfg) -> None:
+    """Informational replies are never ephemeral, in any channel or DM."""
     cfg = make_cfg()
     assert cfg.ephemeral_for(111, guild_id=1) is False
-    assert cfg.ephemeral_for(222, guild_id=1) is True
+    assert cfg.ephemeral_for(222, guild_id=1) is False
     assert cfg.ephemeral_for(None, guild_id=None) is False
 
 

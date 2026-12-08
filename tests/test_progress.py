@@ -55,3 +55,29 @@ def test_rejects_unknown_study():
     interaction.response.send_message = AsyncMock()
     asyncio.run(pipeline.main(bot, interaction, "nope"))
     bot.jobs.submit.assert_not_called()
+
+
+def test_ggir_status_summary_is_plain_language():
+    """The embed summary names each participant's state without paths or flags."""
+    from hbc_bot import summaries
+
+    text = "\n".join([
+        "system=vosslnxft", "INT_DIR=/mnt/x", "---",
+        "8096 band=BOOST_INT obs_csv=0 int_csv=4 obs_ggir=False int_ggir=False obs_ses=- "
+        "int_ses=['ses-1', 'ses-2', 'ses-3', 'ses-4'] manifest_n=4 labs=['1477']",
+        "  rdss: 1477 (2025-12-06)RAW.csv, 1477 (2026-04-23)RAW.csv",
+        "8100 band=BOOST_INT obs_csv=0 int_csv=3 obs_ggir=False int_ggir=True obs_ses=- "
+        "int_ses=['ses-1', 'ses-2', 'ses-3'] manifest_n=3 labs=['1542']",
+        "8062 band=BOOST_INT obs_csv=0 int_csv=0 obs_ggir=False int_ggir=False obs_ses=- "
+        "int_ses=- manifest_n=0 labs=-",
+        "---", "also vosslnx OBS_DIR=/mnt/y",
+        "8096 obs-test csv=0 ses=-", "---", "staged_but_no_ggir=['8096']",
+    ])
+    lines = summaries.summarize("pipeline", "ggir-status", text)
+    body = "\n".join(lines)
+    assert lines[0].startswith("**1 of 3 done**")
+    assert "**8100** (Intervention): ✅" in body and "3 visits (1, 2, 3)" in body
+    assert "**8096** (Intervention): 🟨" in body
+    assert "**8062** (Intervention): ⬜ No watch data" in body
+    assert "/mnt" not in body and "obs_csv" not in body
+    assert summaries.summarize("pipeline", "other", text) == []

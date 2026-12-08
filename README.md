@@ -66,7 +66,7 @@ python -m hbc_bot.toolargs install <tools_dir>                   # after editing
 
 1. Discord Developer Portal → New Application → **Bot** → Reset Token. No privileged intents needed. Keep **Public Bot** off and install to the server only (not as a user app).
 2. Invite: OAuth2 → URL Generator → scopes `bot` + `applications.commands`; permissions View Channels, Send Messages, Embed Links, Attach Files, Read Message History.
-3. `.env` (see `.env.example`): `DISCORD_TOKEN`, `HBC_GUILD_ID` (required for server use — the bot refuses every other server), optional `HBC_PUBLIC_CHANNEL_IDS` so info replies stay in channel history. For private DMs with the bot set `HBC_DM_USER_IDS` (`HBC_ALLOW_DM=1`).
+3. `.env` (see `.env.example`): `DISCORD_TOKEN`, `HBC_GUILD_ID` (required for server use — the bot refuses every other server), info replies always stay in channel history. For private DMs with the bot set `HBC_DM_USER_IDS` (`HBC_ALLOW_DM=1`).
 4. **Access:** every member of the lab server can use the commands; only `/admin` is admin-only. Narrow access or channels under Server Settings → Integrations → hbc-bot.
 5. Run:
 
@@ -95,6 +95,7 @@ the wrappers (such as the GGIR crontab line calling `cron.sh` directly) takes no
 ## Progress bars
 
 A tool can print `::progress <0-100> [message]` on stdout; the embed shows it as a bar. Tools that don't are shown with their last output lines.
+When a command has a summarizer in `src/hbc_bot/summaries.py` (e.g. `pipeline ggir-status`), the finished embed shows that plain-language summary instead of raw output.
 
 ## Layout
 
@@ -109,6 +110,7 @@ src/hbc_bot/
   runner.py         subprocess, streaming, kill tree
   jobs.py           job model, per-tool queue, SQLite history
   progress.py       ::progress protocol
+  summaries.py      plain-language embed summaries per command
   ui/               embeds, job/prompt buttons, schema → modal form
   commands/         one file (or group folder) per slash command
   sql/              SQLite schema files

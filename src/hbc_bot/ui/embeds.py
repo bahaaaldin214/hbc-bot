@@ -63,10 +63,17 @@ def job_embed(job: Job, show_tail: bool = True) -> discord.Embed:
     elif job.started_at:
         # Discord relative timestamp: shows "x minutes ago" in the client.
         embed.add_field(name="Started", value=f"<t:{int(job.started_at)}:R>")
-    if job.returncode is not None:
+    if job.returncode:
+        # Only worth showing when something went wrong; "0" means nothing to readers.
         embed.add_field(name="Exit code", value=str(job.returncode))
 
     lines = [f"`{job.title[:200]}`"]
+    if job.summary:
+        # Plain-language result replaces the raw output (still in the job log).
+        lines.append("")
+        lines.append(_discord_md("\n".join(job.summary), 3600))
+        embed.description = "\n".join(lines)
+        return embed
     if job.status == JobStatus.SUCCEEDED.value:
         lines.append(bar(100))
     elif job.progress is not None:

@@ -31,7 +31,7 @@ Bot-side checks remain only where Discord has no equivalent: the trusted server 
 
 ## Tool contract: config.toml + args.toml
 
-Lives in the tools tree, next to the tool. One validator (`src/hbc_bot/toolargs.py`, stdlib only) is used by the bot **and** by the terminal path (`tool.sh` → `_lib/toolargs.sh`), so both follow the same rules. Discord only collects values; the validator decides.
+Lives in the tools tree, next to the tool. One validator (`src/hbc_commander/toolargs.py`, stdlib only) is used by the bot **and** by the terminal path (`tool.sh` → `_lib/toolargs.sh`), so both follow the same rules. Discord only collects values; the validator decides.
 
 ```
 tools/<tool>/config.toml           [run] host = vosslink|argon|other   [discord] guild / dm = true|false
@@ -95,32 +95,84 @@ the wrappers (such as the GGIR crontab line calling `cron.sh` directly) takes no
 ## Progress bars
 
 A tool can print `::progress <0-100> [message]` on stdout; the embed shows it as a bar. Tools that don't are shown with their last output lines.
-When a command has a summarizer in `src/hbc_bot/summaries.py` (e.g. `pipeline ggir-status`), the finished embed shows that plain-language summary instead of raw output.
+When a command has a summarizer in `src/hbc_commander/summaries.py` (e.g. `pipeline ggir-status`), the finished embed shows that plain-language summary instead of raw output.
 
 ## Layout
 
 ```
-src/hbc_bot/
-  config.py         env / .env
+src/hbc_commander/        no Discord imports; used by the bot, the CLI and agents
+  api.py            plan / submit / Commander (list, describe, run, status, tail, cancel, history)
+  cli.py, __main__.py  `python -m hbc_commander ...`
+  worker.py         detached runner for CLI-launched jobs (`_worker <job_id>`)
+  config.py         CommanderConfig (non-secret settings)
+  store.py          JobStore: shared SQLite (WAL), migrations, reap, cancel
+  locks.py          cross-process file lock (queued lane)
   toolargs.py       config.toml + args.toml loader, shared validator, CLI (stdlib only)
   toolargs.sh       bash hook for tool.sh (vendored to tools/_lib/ with toolargs.py)
   registry.py       scan bahaa tools tree (+ schemas)
+  lanes.py, stage.py, runner.py, jobs.py, progress.py, summaries.py, coverage.py
+  sql/              SQLite schema + migrations
+src/hbc_bot/              Discord adapter (old module paths are aliases of hbc_commander)
+  config.py         env / .env (+ commander_config())
   command_loader.py scan commands/ → slash cmds
   policy.py         bot-side gates Discord cannot express
-  runner.py         subprocess, streaming, kill tree
-  jobs.py           job model, per-tool queue, SQLite history
-  progress.py       ::progress protocol
-  summaries.py      plain-language embed summaries per command
   ui/               embeds, job/prompt buttons, schema → modal form
   commands/         one file (or group folder) per slash command
-  sql/              SQLite schema files
 ```
 
-`toolargs`, `registry`, `runner`, `jobs`, `progress` do not import discord; test with `pytest` (`pip install -e ".[dev]"`).
+`hbc_commander` does not import discord; test with `pytest` (`pip install -e ".[dev]"`).
+
+## Commander (Python + CLI, no Discord)
+
+`hbc_commander` is the transport-agnostic layer under the bot: list the tools, validate
+arguments with `args.toml`, run them as tracked jobs, watch and cancel them. An AI agent or a
+script uses it directly; the bot is a thin adapter over the same functions.
+
+API (`from hbc_commander import api`; module functions use `CommanderConfig.from_env()`):
+
+- `list_commands()`, `describe(tool, cmd)` return JSON-safe dicts (args, choices, confirm, lane).
+- `run(tool, cmd, args, confirmed=False, requester=None, wait=False)`: `args` is a dict or raw tool argv.
+  Raises `CommanderError` with `.code`: `unknown_command`, `not_runnable`, `wrong_host`,
+  `invalid_args`, `confirm_required`, `unknown_job`.
+- `status(id)` (adds `progress`, `stage`, `files`, `summary`), `tail(id, n)`, `cancel(id)`, `history(limit)`.
+- Pure core used by the bot: `plan(tool_spec, command_spec, values)`, `full_argv(...)`, `submit(jobs, plan, ..., confirmed)`.
+
+CLI (`--json` prints exactly one JSON document on stdout, errors included):
+
+```
+python -m hbc_commander --json list
+python -m hbc_commander --json describe pipeline debrief
+python -m hbc_commander --json run pipeline debrief --set mode=dry --set ids=8080,9031 --wait
+python -m hbc_commander --json run pipeline debrief --set mode=apply --confirm --as agent:claude
+python -m hbc_commander --json run pipeline debrief -- --study int --ids 8080
+python -m hbc_commander --json status 12 ; ... tail 12 -n 20 ; ... cancel 12 ; ... history --limit 5
+```
+
+Global options: `--json`, `--tools-dir`, `--data-dir` (`--tools-dir` also points the launcher at
+`<tools-dir>/bahaa`). Exit codes: 0 ok, 1 other failure / waited job not succeeded, 2 invalid or unknown
+request / not runnable / wrong host, 3 confirm required, 4 unknown job. A command that needs a confirm
+(`args.toml` confirm arg) is refused without `--confirm` and no job is created.
+
+### Shared job store
+
+- One SQLite file (`<data_dir>/jobs.sqlite3`, WAL, busy timeout) is shared by the bot, the CLI and workers.
+  Rows carry `owner_pid`, `pgid`, `host`, `lane`, `grp`, `argv` and `cancel_requested`.
+- `run` records the row (owner = the CLI), starts a detached worker (`python -m hbc_commander _worker <id>`,
+  own session, stdio to /dev/null) and hands ownership to it. The worker runs the job through `JobManager`.
+- Liveness-based reap replaces the blanket "interrupted" sweep: a queued/running row on this host whose owner pid
+  is gone becomes `interrupted`. Old bot jobs still become interrupted after a bot restart (their owner died);
+  CLI worker jobs survive bot restarts. Rows from other hosts are left alone.
+- Cross-process cancel: `cancel_requested=1` plus SIGTERM to the tool's process group; the owner polls the flag
+  (about once a second), escalates to SIGKILL and finalises the row as `cancelled`. Orphaned rows are cancelled directly.
+- Queued lane: in-process FIFO lock plus an `flock` file under `<data_dir>/locks/` (one job at a time per tool/group
+  across processes). `light` / `staged` caps are per process, not global.
+- Caveats: pid reuse can make a dead owner look alive (accepted). Run the CLI as the same user and from the clone
+  directory (or set `HBC_BOT_DATA_DIR`) so it shares `data/jobs.sqlite3` with the bot. The CLI has no Discord
+  surface or guild gates: only `config.toml` host, `args.toml` validation and the confirm gate apply.
 
 ## Not built yet
 
-- Jobs surviving a bot restart (currently a restart kills running jobs and marks them interrupted).
+- Bot jobs surviving a bot restart (a restart still kills them and marks them interrupted; CLI worker jobs survive).
 - Multi-value `select` (Discord supports it; `string_list` covers lists for now).
 - More than 5 form fields per command (would need a second modal page).
 - LLM help assistant.

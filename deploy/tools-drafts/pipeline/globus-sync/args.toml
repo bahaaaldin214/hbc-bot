@@ -1,0 +1,30 @@
+# DRAFT bahaa pipeline globus-sync - arg contract.
+# NEU -> bmohammad-dump/Actigraph (pulls files from the network).
+# run.sh accepts ONLY --dry-run (via _globus_lib.sh; anything else exits 2). Paths come from env.
+# BEHAVIOUR CHANGE: bare `bahaa pipeline globus-sync` currently runs for real; with this file the
+# terminal default becomes mode=dry. Cron uses globus-both (separate schema), not this command.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Preview changes nothing. Run does the real sync."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (preview)"
+  argv = ["--dry-run"]
+
+  [[arg.choice]]
+  value = "run"
+  label = "Run sync"
+  argv = []
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Start Globus sync"
+help = "Pulls new Actigraph files from NEU into the dump folder."
+danger = true
+when = { mode = ["run"] }

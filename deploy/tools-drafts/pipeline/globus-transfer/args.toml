@@ -1,0 +1,30 @@
+# DRAFT bahaa pipeline globus-transfer - arg contract.
+# dump -> inputs/act-int-ready (reshape + copy into the GGIR input folder).
+# run.sh accepts ONLY --dry-run (via _globus_lib.sh; anything else exits 2). Paths come from env.
+# BEHAVIOUR CHANGE: bare `bahaa pipeline globus-transfer` currently runs for real; with this file the
+# terminal default becomes mode=dry. Cron uses globus-both (separate schema), not this command.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Preview changes nothing. Run does the real transfer."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (preview)"
+  argv = ["--dry-run"]
+
+  [[arg.choice]]
+  value = "run"
+  label = "Run transfer"
+  argv = []
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Start Globus transfer"
+help = "Copies and reshapes dump files into inputs/act-int-ready."
+danger = true
+when = { mode = ["run"] }

@@ -171,7 +171,7 @@ def test_registry_surfaces_from_config_toml(tools: Path) -> None:
 
 def test_schema_sql_exists() -> None:
     """Jobs schema ships as a SQL file next to the package."""
-    path = Path(__file__).resolve().parents[1] / "src" / "hbc_bot" / "sql" / "jobs_schema.sql"
+    path = Path(__file__).resolve().parents[1] / "src" / "hbc_commander" / "sql" / "jobs_schema.sql"
     text = path.read_text(encoding="utf-8")
     assert "CREATE TABLE IF NOT EXISTS jobs" in text
 

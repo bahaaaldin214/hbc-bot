@@ -1,0 +1,48 @@
+# DRAFT bahaa pipeline ggir-stage-int-rdss - arg contract.
+# run.sh: dry-run by default; --apply copies RDSS "<lab> (*)RAW.csv" into act-int-ready/sub-<boost>/accel/ses-N/.
+# Never overwrites (existing destination is skipped). Sessions numbered by sorted RAW filename.
+# Both --lab and --boost are required by run.sh (exit 2 otherwise); schema mirrors that.
+# Lab id shape is not enforced by run.sh (used in a find -name glob); pattern keeps it to digits.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Dry run lists which RAW files would map to which sessions. Apply copies them."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (list only)"
+  argv = []
+
+  [[arg.choice]]
+  value = "apply"
+  label = "Apply (copy files)"
+  argv = ["--apply"]
+
+[[arg]]
+name = "lab"
+kind = "string"
+label = "Lab ID"
+help = "RDSS lab number in the RAW file name, e.g. 1369."
+flag = "--lab"
+required = true
+pattern = '\d{3,5}'
+
+[[arg]]
+name = "boost"
+kind = "string"
+label = "BOOST ID"
+help = "Target INT subject, e.g. 8066."
+flag = "--boost"
+required = true
+pattern = '\d{4}'
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Copy RAW files into act-int-ready"
+help = "Copies RDSS RAW.csv files into the GGIR input folder. Existing files are skipped."
+danger = true
+when = { mode = ["apply"] }

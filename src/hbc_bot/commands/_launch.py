@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import shlex
 import shutil
 from functools import partial
 from pathlib import Path
 
 import discord
+
+from hbc_commander import api
 
 from .. import toolargs
 from ..jobs import Job
@@ -57,33 +58,33 @@ class Launch:
         typed = {name: value for name, value in raw.items() if isinstance(value, str)}
         try:
             staged = await self._stage_uploads(interaction, raw)
-            values = toolargs.validate(self.schema, staged)
+            plan = api.plan(self.tool, self.command, staged)
         except toolargs.ArgsError as exc:
             lines = "\n".join(f"- {problem}" for problem in exc.problems)
             await self._show(interaction, f"Cannot start `{self.name}`:\n{lines}", self._view(interaction, typed))
             return
-        argv = toolargs.to_argv(self.schema, values)
-        confirm = toolargs.confirm_for(self.schema, values)
-        if confirm is None:
-            await self._start(interaction, argv)
+        if plan.confirm is None:
+            await self._start(interaction, plan, False)
             return
-        text = f"Ready to run `{self.name} {shlex.join(argv)}`".rstrip()
-        if confirm.help:
-            text += f"\n{confirm.help}"
-        await self._show(interaction, text, self._view(interaction, typed, confirm, argv))
+        text = f"Ready to run `{self.name} {plan.args_text}`".rstrip()
+        if plan.confirm.help:
+            text += f"\n{plan.confirm.help}"
+        await self._show(interaction, text, self._view(interaction, typed, plan))
 
     def _view(
         self,
         interaction: discord.Interaction,
         typed: dict,
-        confirm: toolargs.ArgSpec | None = None,
-        argv: list[str] | None = None,
+        plan: api.Plan | None = None,
     ) -> PromptView:
         """Prompt buttons: the confirm action (if any), Edit (if there is a form), Cancel."""
         view = PromptView(interaction.user.id, self.bot.cfg.confirm_timeout_s)
-        if confirm is not None:
+        if plan is not None and plan.confirm is not None:
+            confirm = plan.confirm
             style = discord.ButtonStyle.danger if confirm.danger else discord.ButtonStyle.success
-            view.add_action(confirm.label or "Start", style, partial(self._start, argv=argv))
+            view.add_action(
+                confirm.label or "Start", style, partial(self._start, plan=plan, confirmed=True)
+            )
         if self.schema.discord_fields():
             # Not final: dismissing the reopened form must leave the prompt usable.
             view.add_action(
@@ -151,22 +152,18 @@ class Launch:
             shutil.rmtree(self.stage_dir, ignore_errors=True)
             self.stage_dir = None
 
-    async def _start(self, interaction: discord.Interaction, argv: list[str]) -> None:
+    async def _start(self, interaction: discord.Interaction, plan: api.Plan, confirmed: bool) -> None:
         """Submit the job and post its public live embed."""
         cfg = self.bot.cfg
-        # argv list only: validated tokens, never a shell string.
-        full = [cfg.bash, str(cfg.launcher), self.tool.name, self.command.name, *argv]
         user = interaction.user
-        rule = self.command.job
-        job = self.bot.jobs.submit(
-            self.tool.name,
-            self.command.name,
-            shlex.join(argv),
-            full,
-            user.id,
-            user.display_name,
-            lane=rule.lane_for(argv),
-            group=rule.group,
+        job = api.submit(
+            self.bot.jobs,
+            plan,
+            bash=cfg.bash,
+            launcher=cfg.launcher,
+            user_id=user.id,
+            user_name=user.display_name,
+            confirmed=confirmed,
         )
         log.info("job %s by %s (%s): %s", job.id, user, user.id, job.title)
         if interaction.response.is_done() or interaction.message is not None:

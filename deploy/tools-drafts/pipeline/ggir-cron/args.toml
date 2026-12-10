@@ -1,0 +1,12 @@
+# DRAFT bahaa pipeline ggir-cron - arg contract. NOT RECOMMENDED for Discord (see README).
+# run.sh takes NO args and has NO dry-run. It runs boost-act cron.sh exactly like the Monday cron:
+#   git pull from the fork, run the pipeline, then COMMIT + PUSH results to the fork.
+# The only gate possible is an always-on confirm. Owner decides whether to install this at all;
+# without an args.toml the command stays terminal-only (fail closed), which is the safer choice.
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Run boost-act cron.sh"
+help = "Pulls the fork, runs the full GGIR pipeline, commits and pushes results to the fork."
+danger = true

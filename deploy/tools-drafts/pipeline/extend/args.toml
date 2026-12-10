@@ -1,0 +1,98 @@
+# DRAFT bahaa pipeline extend - arg contract.
+# run.sh flags: --dry-run --skip-sync --skip-ggir --overwrite --no-overwrite --use-sleep-log --no-sleep-log.
+# --dry-run previews the sync only and skips GGIR (run.sh says so). With --skip-sync + --dry-run nothing runs.
+# BEHAVIOUR CHANGE: bare `bahaa pipeline extend` currently runs for real; with this file the terminal
+# default becomes mode=dry (validator injects defaults). Callers must pass mode=run explicitly.
+# Omitted overwrite / sleep-log leave the env defaults (EXTEND_GGIR_OVERWRITE, sleep-log autodetect).
+# NOTE: run.sh calls extend-sync/extend-ggir via bash directly, so their args.toml is not consulted here.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Dry run previews the sleep-log sync only (skips GGIR). Run does sync then GGIR."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (preview sync)"
+  argv = ["--dry-run"]
+
+  [[arg.choice]]
+  value = "run"
+  label = "Run"
+  argv = []
+
+[[arg]]
+name = "steps"
+kind = "select"
+label = "Steps"
+help = "Which stages to run."
+default = "both"
+
+  [[arg.choice]]
+  value = "both"
+  label = "Sync then GGIR"
+  argv = []
+
+  [[arg.choice]]
+  value = "sync"
+  label = "Sync only"
+  argv = ["--skip-ggir"]
+
+  [[arg.choice]]
+  value = "ggir"
+  label = "GGIR only"
+  argv = ["--skip-sync"]
+
+[[arg]]
+name = "overwrite"
+kind = "select"
+label = "GGIR overwrite"
+help = "Env default unless set. Reprocess redoes every session."
+default = "env"
+
+  [[arg.choice]]
+  value = "env"
+  label = "Env default"
+  argv = []
+
+  [[arg.choice]]
+  value = "reprocess"
+  label = "Reprocess all"
+  argv = ["--overwrite"]
+
+  [[arg.choice]]
+  value = "resume"
+  label = "Resume from cache"
+  argv = ["--no-overwrite"]
+
+[[arg]]
+name = "sleep-log"
+kind = "select"
+label = "Sleep log in GGIR"
+help = "Env/autodetect default unless set."
+default = "env"
+
+  [[arg.choice]]
+  value = "env"
+  label = "Env default"
+  argv = []
+
+  [[arg.choice]]
+  value = "on"
+  label = "Use sleep log"
+  argv = ["--use-sleep-log"]
+
+  [[arg.choice]]
+  value = "off"
+  label = "No sleep log"
+  argv = ["--no-sleep-log"]
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Run EXTEND sync + GGIR"
+help = "Copies sleep logs into the BikeExtend BIDS tree and/or runs GGIR, writing derivatives."
+danger = true
+when = { mode = ["run"] }

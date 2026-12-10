@@ -13,8 +13,8 @@ def option_help() -> dict[str, str]:
 
 async def main(bot, interaction: discord.Interaction, job_id: int) -> None:
     """Request cancel for a running/queued job ID."""
-    job = bot.jobs.active.get(job_id)
-    if job is not None and not await bot.policy.can_cancel(interaction, job):
+    job = bot.jobs.get(job_id)
+    if job is not None and not job.finished and not await bot.policy.can_cancel(interaction, job):
         await deny(interaction, "Only the requester, the bot owner or a server manager can cancel it.")
         return
     ok = bot.jobs.cancel(job_id)

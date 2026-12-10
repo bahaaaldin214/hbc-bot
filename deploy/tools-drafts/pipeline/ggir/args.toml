@@ -1,0 +1,77 @@
+# DRAFT bahaa pipeline ggir - arg contract (owner review before install).
+# run.sh: dry-run by default (prints the command); --apply executes act.main under the stage lock.
+# RISK: run.sh has an unvalidated passthrough (`*) EXTRA+=`): any unknown flag is appended to
+#   `python -m act.main`. This schema closes that: only the flags below are accepted, so any
+#   caller relying on passthrough (e.g. --daysago via argv) breaks. DAYS_AGO stays an env var.
+# Without ggir-only, BOOST_TOKEN (REDCap) must be in the env of whoever launches it (bot host!).
+# Empty subjects + apply = every subject in the study. Never `--dry-run` as an arg: mode=dry omits --apply.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Dry run prints the exact command. Apply starts GGIR."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (print command)"
+  argv = []
+
+  [[arg.choice]]
+  value = "apply"
+  label = "Apply (run GGIR)"
+  argv = ["--apply"]
+
+[[arg]]
+name = "study"
+kind = "select"
+label = "Study"
+help = "Which study tree to process."
+flag = "--study"
+default = "both"
+
+  [[arg.choice]]
+  value = "int"
+  label = "INT (BOOST-I)"
+
+  [[arg.choice]]
+  value = "obs"
+  label = "OBS"
+
+  [[arg.choice]]
+  value = "both"
+  label = "INT + OBS"
+
+[[arg]]
+name = "subjects"
+kind = "string_list"
+label = "Subject IDs"
+help = "Optional. Comma or newline separated, e.g. 7178, 8066. Empty = every subject."
+flag = "--subjects"
+pattern = '\d{4}'
+
+[[arg]]
+name = "ggir-only"
+kind = "select"
+label = "GGIR only"
+help = "Skip the REDCap/download step (no BOOST_TOKEN needed). Default runs the full cron-like pipeline."
+default = "off"
+
+  [[arg.choice]]
+  value = "off"
+  label = "Full run (REDCap + GGIR)"
+  argv = []
+
+  [[arg.choice]]
+  value = "on"
+  label = "GGIR only"
+  argv = ["--ggir-only"]
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Start GGIR"
+help = "Starts a long GGIR run that writes derivatives and a log under the boost-act repo."
+danger = true
+when = { mode = ["apply"] }

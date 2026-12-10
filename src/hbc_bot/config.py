@@ -5,6 +5,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from hbc_commander.config import CommanderConfig
+
 
 def load_env_file(path: Path) -> None:
     """Load KEY=VALUE lines into os.environ. Real environment variables win."""
@@ -71,6 +73,17 @@ class Config:
     def upload_dir(self) -> Path:
         """Staging area for Discord file uploads (``file`` args)."""
         return self.data_dir / "uploads"
+
+    def commander_config(self) -> CommanderConfig:
+        """The non-secret subset the commander layer needs."""
+        return CommanderConfig(
+            tools_dir=self.tools_dir,
+            launcher=self.launcher,
+            bash=self.bash,
+            data_dir=self.data_dir,
+            host=self.host,
+            job_timeout_s=self.job_timeout_s,
+        )
 
     def ephemeral_for(self, channel_id: int | None, guild_id: int | None = None) -> bool:
         """Return True if informational slash replies should be Discord-ephemeral.

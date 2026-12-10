@@ -1,0 +1,38 @@
+# DRAFT bahaa pipeline ggir-stage-obs - arg contract.
+# run.sh: dry-run by default; --apply copies sub-<id> from act-obs-test to act-obs-final-test-2.
+# Skips subjects whose destination folder already exists. Script default for --ids is 7178 (silent);
+# schema makes ids required.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Dry run shows what would be copied. Apply copies the folders."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (list only)"
+  argv = []
+
+  [[arg.choice]]
+  value = "apply"
+  label = "Apply (copy folders)"
+  argv = ["--apply"]
+
+[[arg]]
+name = "ids"
+kind = "string_list"
+label = "Subject IDs"
+help = "Comma or newline separated OBS IDs, e.g. 7178, 7102."
+flag = "--ids"
+required = true
+pattern = '\d{4}'
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Copy OBS subject folders"
+help = "Copies subject folders from act-obs-test into act-obs-final-test-2. Existing folders are skipped."
+danger = true
+when = { mode = ["apply"] }

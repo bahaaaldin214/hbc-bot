@@ -1,0 +1,30 @@
+# DRAFT bahaa pipeline extend-sync - arg contract.
+# run.sh flags: --dry-run only. Real run copies RDSS *_Sleep.csv into the BIDS tree and rewrites
+# sleep_log_extend.csv (under the extend-sleeplog io lock). Needs the RDSS mount (vosslink).
+# BEHAVIOUR CHANGE: bare `bahaa pipeline extend-sync` currently runs for real; with this file the
+# terminal default becomes mode=dry.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Dry run previews the copy. Run copies sleep logs and rebuilds sleep_log_extend.csv."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (preview)"
+  argv = ["--dry-run"]
+
+  [[arg.choice]]
+  value = "run"
+  label = "Run sync"
+  argv = []
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Sync EXTEND sleep logs"
+help = "Copies RDSS sleep logs into the BikeExtend BIDS tree and rewrites sleep_log_extend.csv."
+danger = true
+when = { mode = ["run"] }

@@ -1,0 +1,38 @@
+# DRAFT bahaa pipeline ggir-obs-one - arg contract.
+# run.sh: dry-run by default; --apply runs Rscript acc_new.R on subjects staged in act-obs-final-test-2.
+# Script default for --ids is 7178 (silent). Schema makes ids required.
+# Env GGIR_OVERWRITE (default FALSE) is not an arg; stays env-only.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Dry run checks staging and prints the Rscript command. Apply runs GGIR."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (check staging)"
+  argv = []
+
+  [[arg.choice]]
+  value = "apply"
+  label = "Apply (run OBS GGIR)"
+  argv = ["--apply"]
+
+[[arg]]
+name = "ids"
+kind = "string_list"
+label = "Subject IDs"
+help = "Comma or newline separated OBS IDs already staged in act-obs-final-test-2, e.g. 7178."
+flag = "--ids"
+required = true
+pattern = '\d{4}'
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Start OBS GGIR"
+help = "Runs GGIR and writes derivatives into act-obs-final-test-2."
+danger = true
+when = { mode = ["apply"] }

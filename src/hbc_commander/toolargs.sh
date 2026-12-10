@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared args gate for bahaa tools (bash side of toolargs.py).
 #
-# Source of truth: hbc-bot `src/hbc_bot/toolargs.{py,sh}`. Vendored to `tools/_lib/` with
+# Source of truth: hbc-bot `src/hbc_commander/toolargs.{py,sh}`. Vendored to `tools/_lib/` with
 #   python -m hbc_bot.toolargs install <tools_dir>
 # Do not edit the copy under tools/_lib/.
 #

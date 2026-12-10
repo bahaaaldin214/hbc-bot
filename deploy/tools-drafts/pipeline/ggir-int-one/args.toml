@@ -1,0 +1,38 @@
+# DRAFT bahaa pipeline ggir-int-one - arg contract.
+# run.sh: dry-run by default; --apply runs Rscript acc_new.R on subjects already staged in act-int-ready.
+# Script default for --ids is 8066 (silent). Schema makes ids required so nobody runs it by accident.
+# Env GGIR_OVERWRITE (default FALSE) is not an arg; stays env-only.
+
+[[arg]]
+name = "mode"
+kind = "select"
+label = "Mode"
+help = "Dry run checks staging and prints the Rscript command. Apply runs GGIR."
+default = "dry"
+
+  [[arg.choice]]
+  value = "dry"
+  label = "Dry run (check staging)"
+  argv = []
+
+  [[arg.choice]]
+  value = "apply"
+  label = "Apply (run INT GGIR)"
+  argv = ["--apply"]
+
+[[arg]]
+name = "ids"
+kind = "string_list"
+label = "Subject IDs"
+help = "Comma or newline separated INT IDs already staged in act-int-ready, e.g. 8066."
+flag = "--ids"
+required = true
+pattern = '\d{4}'
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Start INT GGIR"
+help = "Runs GGIR and writes derivatives under InterventionStudy/3-experiment/output."
+danger = true
+when = { mode = ["apply"] }

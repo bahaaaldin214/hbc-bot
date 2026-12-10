@@ -1,0 +1,58 @@
+# DRAFT bahaa pipeline extend-ggir - arg contract.
+# run.sh flags: --overwrite --no-overwrite --use-sleep-log --no-sleep-log. NO dry-run exists:
+# every invocation starts GGIR and writes derivatives, so confirm is always required.
+# A reprocess-all run gets its own (first-matching) confirm. Omitted flags keep env defaults.
+
+[[arg]]
+name = "overwrite"
+kind = "select"
+label = "GGIR overwrite"
+help = "Resume reuses the GGIR cache. Reprocess redoes every session."
+default = "resume"
+
+  [[arg.choice]]
+  value = "resume"
+  label = "Resume from cache"
+  argv = ["--no-overwrite"]
+
+  [[arg.choice]]
+  value = "reprocess"
+  label = "Reprocess all"
+  argv = ["--overwrite"]
+
+[[arg]]
+name = "sleep-log"
+kind = "select"
+label = "Sleep log in GGIR"
+help = "Pass sleep_log_extend.csv to GGIR (if present) or not."
+default = "env"
+
+  [[arg.choice]]
+  value = "env"
+  label = "Env default"
+  argv = []
+
+  [[arg.choice]]
+  value = "on"
+  label = "Use sleep log"
+  argv = ["--use-sleep-log"]
+
+  [[arg.choice]]
+  value = "off"
+  label = "No sleep log"
+  argv = ["--no-sleep-log"]
+
+[[arg]]
+name = "confirm-reprocess"
+kind = "confirm"
+label = "Reprocess ALL EXTEND sessions"
+help = "Overwrites existing GGIR output for every session."
+danger = true
+when = { overwrite = ["reprocess"] }
+
+[[arg]]
+name = "confirm"
+kind = "confirm"
+label = "Start EXTEND GGIR"
+help = "No dry run exists. Starts GGIR on the BikeExtend BIDS tree and writes derivatives."
+danger = true

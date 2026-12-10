@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import asyncio
-import shlex
 from pathlib import Path
 
 import discord
+from hbc_commander import api
 
-from ... import coverage, toolargs
+from ... import coverage
 from ...jobs import JobStatus
 from ...lanes import Lane
 from ...ui import embeds
@@ -24,13 +24,13 @@ async def autocomplete_study(bot, interaction: discord.Interaction, current: str
     return autocomplete_choices(("all", "int", "obs"), current)
 
 
-async def _study(bot, user, tool: str, command, title: str, band: str):
+async def _study(bot, user, tool, command, title: str, band: str):
     """Run ggir-status for one ID band; return (title, job id, coverage or None)."""
-    argv = toolargs.to_argv(command.schema, toolargs.validate(command.schema, {"band": band}))
-    full = [bot.cfg.bash, str(bot.cfg.launcher), tool, command.name, *argv]
+    plan = api.plan(tool, command, {"band": band})
+    full = api.full_argv(bot.cfg.bash, bot.cfg.launcher, plan)
     # Read-only, so it always takes the light lane and never waits behind heavy work.
     job = bot.jobs.submit(
-        tool, command.name, shlex.join(argv), full, user.id, user.display_name, lane=Lane.LIGHT
+        tool.name, command.name, plan.args_text, full, user.id, user.display_name, lane=Lane.LIGHT
     )
     await bot.jobs.wait(job.id)
     if job.status != JobStatus.SUCCEEDED.value:
@@ -55,6 +55,6 @@ async def main(bot, interaction: discord.Interaction, study: str = "all") -> Non
     await interaction.response.defer(ephemeral=ephemeral, thinking=True)
     command = spec.commands["ggir-status"]
     results = await asyncio.gather(
-        *(_study(bot, interaction.user, spec.name, command, *bands[key]) for key in wanted)
+        *(_study(bot, interaction.user, spec, command, *bands[key]) for key in wanted)
     )
     await interaction.followup.send(embed=embeds.coverage_embed(results), ephemeral=ephemeral)
